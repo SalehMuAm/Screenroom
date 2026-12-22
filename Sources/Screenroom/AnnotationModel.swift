@@ -277,10 +277,10 @@ enum AnnotationGeometry {
             ?? annotations.last { $0.contains(point, tolerance: tolerance) }
     }
 
-    static func fittedRect(imageSize: CGSize, in bounds: CGRect, inset: CGFloat = 28) -> CGRect {
+    static func fittedRect(imageSize: CGSize, in bounds: CGRect, inset: CGFloat = 28, maxScale: CGFloat = .infinity) -> CGRect {
         guard imageSize.width > 0, imageSize.height > 0 else { return .zero }
         let available = bounds.insetBy(dx: inset, dy: inset)
-        let scale = max(0, min(available.width / imageSize.width, available.height / imageSize.height))
+        let scale = max(0, min(available.width / imageSize.width, available.height / imageSize.height, maxScale))
         let size = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
         return CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
                       width: size.width, height: size.height)

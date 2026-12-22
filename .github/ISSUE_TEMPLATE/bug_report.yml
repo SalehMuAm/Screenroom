@@ -10,7 +10,7 @@ body:
     attributes:
       label: Screenroom version
       description: Find this in Screenroom → About Screenroom. For a source build, include the commit.
-      placeholder: 1.1.0
+      placeholder: 1.2.0
     validations:
       required: true
   - type: input

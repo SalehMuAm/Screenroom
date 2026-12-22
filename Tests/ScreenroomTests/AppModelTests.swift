@@ -15,7 +15,6 @@ final class AppModelTests: XCTestCase {
         try withModel { model, root in
             let screenshot = model.library.add(url: root.appendingPathComponent("original.png"), kind: .screenshot)
             model.selectedItem = screenshot
-            model.page = .library
             model.editorIsDirty = true
             let video = root.appendingPathComponent("recording.mp4")
 
@@ -51,7 +50,6 @@ final class AppModelTests: XCTestCase {
 
             XCTAssertEqual(model.selectedItem?.url, video)
             XCTAssertEqual(model.selectedItem?.kind, .recording)
-            XCTAssertEqual(model.page, .library)
         }
     }
 

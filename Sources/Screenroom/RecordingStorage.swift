@@ -24,6 +24,12 @@ struct RecordingStorage {
         return String(localized: "Low disk space: \(Self.format(availableBytes)) free. macOS may stop recording early. Free up space for longer recordings.")
     }
 
+    /// The same warning for places with room for only a few words.
+    var shortWarning: String? {
+        guard let availableBytes, warning != nil else { return nil }
+        return String(localized: "Low disk space: \(Self.format(availableBytes)) free")
+    }
+
     func validateForRecording() throws {
         guard let availableBytes, availableBytes < Self.minimumAvailableBytes else { return }
         throw RecordingStorageError.insufficientSpace(availableBytes: availableBytes)

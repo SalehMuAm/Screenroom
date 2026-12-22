@@ -66,54 +66,54 @@ private struct CaptureThumbnailView: View {
     let close: () -> Void
     @State private var image: NSImage?
     @State private var copied = false
+    @State private var isHovered = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
-        VStack(spacing: 0) {
-            Button { close(); model.openFromThumbnail(item) } label: {
-                ZStack {
-                    ScreenroomStyle.preview
-                    if let image { Image(nsImage: image).resizable().scaledToFit().padding(6) }
-                    if item.kind == .recording {
-                        Image(systemName: "play.fill").foregroundStyle(.white).padding(11).background(.black.opacity(0.55), in: Circle())
-                    }
-                }
-                .frame(width: 232, height: 138)
-                .contentShape(Rectangle())
+        Button { close(); model.openFromThumbnail(item) } label: {
+            ZStack {
+                ScreenroomStyle.booth
+                if let image { Image(nsImage: image).resizable().scaledToFit() }
             }
-            .buttonStyle(.plain)
-            .onDrag { model.dragProvider(for: item) }
-            .help(item.kind == .screenshot ? "Click to annotate, or drag into another app" : "Click to play, or drag into another app")
-            .accessibilityLabel("Open \(item.kind.title): \(item.title)")
-            Divider()
-            HStack(spacing: 4) {
+            .frame(width: 248, height: 155)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onDrag { model.dragProvider(for: item) }
+        .help(item.kind == .screenshot ? "Click to open, or drag into another app" : "Click to play, or drag into another app")
+        .accessibilityLabel("Open \(item.kind.title): \(item.title)")
+        .overlay(alignment: .topLeading) { if item.kind == .recording { PlayMark().padding(8) } }
+        // Only the picture, until the pointer is on it.
+        .overlay(alignment: .bottom) {
+            HStack(spacing: 2) {
                 action(copied ? "checkmark" : "doc.on.doc", "Copy") {
                     model.copy([item])
                     copied = true
                 }
-                action(item.kind == .screenshot ? "pencil.tip.crop.circle" : "play.rectangle", item.kind == .screenshot ? "Annotate" : "Open") {
-                    close()
-                    model.openFromThumbnail(item)
-                }
-                action("folder", "Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+                action("folder", "Show in Finder") { model.revealInFinder(item) }
                 action("trash", "Move to Trash") { close(); model.moveToTrash([item]) }
                 Spacer(minLength: 0)
                 action("xmark", "Close", perform: close)
             }
-            .padding(6)
+            .padding(.horizontal, 6)
+            .frame(height: 40)
+            .background(ScreenroomStyle.wallTop)
+            .opacity(isHovered || voiceOver ? 1 : 0)
+            .offset(y: isHovered || voiceOver ? 0 : 12)
+            .animation(.spring(duration: 0.25, bounce: 0), value: isHovered)
         }
-        .frame(width: 232)
-        .background(ScreenroomStyle.card)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(ScreenroomStyle.hairline, lineWidth: 1))
-        .onHover(perform: isHovering)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ScreenroomStyle.hairline, lineWidth: 1))
+        .onHover { isHovered = $0; isHovering($0) }
         .task { image = await Thumbnails.image(for: item, edits: model.library.edits) }
+        .environment(\.colorScheme, .dark)
     }
 
     private func action(_ symbol: String, _ title: LocalizedStringKey, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
-            Image(systemName: symbol).font(.system(size: 13)).frame(width: 30, height: 26).contentShape(Rectangle())
+            Image(systemName: symbol)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(QuietButtonStyle())
         .help(title)
         .accessibilityLabel(title)
     }

@@ -10,7 +10,7 @@ Built with **SwiftUI, AppKit, and ScreenCaptureKit**. No web runtime, third-part
 
 [![macOS CI](https://github.com/SalehMuAm/Screenroom/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SalehMuAm/Screenroom/actions/workflows/ci.yml)
 
-**[Download v1.1.0 for Apple silicon](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip)** · [Checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip.sha256) · [Release notes](https://github.com/SalehMuAm/Screenroom/releases/tag/v1.1.0)
+**[Download v1.2.0 for Apple silicon](https://github.com/SalehMuAm/Screenroom/releases/download/v1.2.0/Screenroom-1.2.0-macos-arm64.zip)** · [Checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.2.0/Screenroom-1.2.0-macos-arm64.zip.sha256) · [Release notes](https://github.com/SalehMuAm/Screenroom/releases/tag/v1.2.0)
 
 [Installation](#install) · [Usage](#use-screenroom) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
@@ -18,6 +18,7 @@ Built with **SwiftUI, AppKit, and ScreenCaptureKit**. No web runtime, third-part
 
 ## What it does
 
+- **Only your capture on screen:** open a screenshot or recording and nothing else is shown. Controls appear when the pointer nears an edge.
 - **Screenshots:** capture an area, a window, or a full display as PNG.
 - **Recordings:** record an entire display immediately, or choose an area or window. Save MP4 at 30 or 60 fps, with dimensions capped at 4K.
 - **Optional system audio:** include sound from the captured software.
@@ -30,7 +31,7 @@ Built with **SwiftUI, AppKit, and ScreenCaptureKit**. No web runtime, third-part
 - **Floating thumbnail:** after a shortcut or menu bar capture, copy, annotate, or drag the result without leaving your app.
 - **Native library:** search, rename, select several, drag out, or move captures to the Trash. Trim recordings to a new file.
 - **Menu bar and shortcuts:** capture without keeping the main window open, with shortcuts you can change.
-- **Light and dark appearance**, in English and Arabic.
+- **English and Arabic**, including right-to-left layout.
 
 ## Install
 
@@ -38,12 +39,12 @@ Built with **SwiftUI, AppKit, and ScreenCaptureKit**. No web runtime, third-part
 
 Requires **macOS 15 or later** and **Apple silicon (M1 or later)**. You do not need Xcode, a developer account, or an audio driver to run the download. There is no prebuilt Intel or universal app.
 
-1. Download the [app ZIP](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip) and [SHA-256 checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip.sha256) into the same folder.
+1. Download the [app ZIP](https://github.com/SalehMuAm/Screenroom/releases/download/v1.2.0/Screenroom-1.2.0-macos-arm64.zip) and [SHA-256 checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.2.0/Screenroom-1.2.0-macos-arm64.zip.sha256) into the same folder.
 2. In Terminal, open that folder and verify the download. For the usual Downloads folder:
 
    ```sh
    cd ~/Downloads
-   shasum -a 256 -c Screenroom-1.1.0-macos-arm64.zip.sha256
+   shasum -a 256 -c Screenroom-1.2.0-macos-arm64.zip.sha256
    ```
 
    Continue only when the result says `OK`.
@@ -91,15 +92,38 @@ You can change both in **Settings → Global shortcuts**.
 
 Keep Screenroom running for global shortcuts. Closing the window leaves it in the menu bar; quitting the app disables them.
 
-**Your first screenshot:** open the webpage or app you want to capture, then press **⌘⇧6**. On a fresh installation, drag to select an area and release to capture it; press **Esc** to cancel. A thumbnail appears in the corner of the screen: click it to annotate, use its buttons, or drag it into another app. To open the editor right away instead, change **Settings → After a capture**. If you previously chose Window or Screen, Screenroom remembers that choice; choose **Screenshot → Area** to restore area selection.
+**Your first screenshot:** open the webpage or app you want to capture, then press **⌘⇧6**. On a fresh installation, drag to select an area and release to capture it; press **Esc** to cancel. A thumbnail appears in the corner of the screen: click it to open it, use its buttons, or drag it into another app. To open captures right away instead, change **Settings → After a capture**. If you previously chose Window or Screen, Screenroom remembers that choice; choose **Screenshot → Area** to restore area selection.
 
 Recording defaults to the **entire display under your pointer**, with no selection dialog. To record a smaller target, select **Recording → Area** or **Window** first. Those modes ask you to select the target. Recording and screenshot source choices are remembered separately.
 
-Turn **System audio** on before recording to capture app sounds. It is off by default and your choice is remembered. The preview shows whether the saved file contains an audio track.
+Turn **System audio** on before recording to capture app sounds. It is off by default and your choice is remembered. The player shows whether the saved file contains an audio track.
+
+### Watch and look
+
+Opening a capture shows only the capture. Recordings start playing. Move the pointer near an edge to bring out what waits there:
+
+| Edge | What appears |
+| --- | --- |
+| Top | Library, name, copy, share, and **Edit** or **Trim** |
+| Side | Your other captures |
+| Bottom | Timeline and sound for recordings, zoom for screenshots |
+
+To keep the controls in view, turn on **Settings → Viewing → Always show controls**, or press **⌥⌘T**. They also stay in view while VoiceOver is on.
+
+| Action | Key |
+| --- | --- |
+| Play or pause | Space or K |
+| Back or forward 5 seconds | ← → |
+| Back or forward one frame | , . |
+| Previous or next capture | ↑ ↓ |
+| Mute | M |
+| Full screen | F |
+| Trim a recording or edit a screenshot | Return or ⌘E |
+| Back to the library | Esc or ⌘L |
 
 ### Edit a screenshot
 
-Open a capture from the library, or bring in any image with **Open image**, **⌘⇧V**, or by dropping it on the window. Edits are saved automatically and can be changed later. Use **Copy** (**⌘⇧C**) or **Save PNG** (**⌘S**) to get the finished image.
+Open a screenshot, then choose **Edit**, double-click it, or press a tool’s key. **Done** or **Esc** returns to viewing. Bring in any image with **Open image**, **⌘⇧V**, or by dropping it on the window. Edits are saved automatically and can be changed later. Use **Copy** (**⌘⇧C**) or **Save PNG** (**⌘S**) to get the finished image.
 
 | Tool | Key | Tool | Key |
 | --- | --- | --- | --- |
@@ -116,7 +140,7 @@ You can also annotate without a pointer. Press **Return** to add the chosen anno
 
 ### Trim a recording
 
-Open a recording and choose **Trim**. Screenroom saves the shorter version as a new file and keeps the original. The video is not re-encoded.
+Open a recording and choose **Trim**, or press **T**. Drag the ends of the timeline, or press **I** and **O** to set them at the current position. Screenroom saves the shorter version as a new file and keeps the original. The video is not re-encoded.
 
 ## Permissions, storage, and limitations
 
@@ -125,7 +149,7 @@ Open a recording and choose **Trim**. Screenroom saves the shorter version as a 
 - Annotations on video, webcam overlays, GIF export, and scrolling capture are not included.
 - macOS can stop recording under storage pressure. Screenroom warns below 5 GiB free and refuses to start below 1 GiB, but that minimum cannot prevent every system interruption.
 - Global shortcuts can conflict with other apps. Registration failures appear in Settings; another app can also intercept a shortcut. See [troubleshooting](docs/SETUP.md#troubleshooting).
-- In the 1.1.0 preview, manual checks with full-screen apps, Spaces, and Stage Manager remain incomplete.
+- In the 1.2.0 preview, manual checks with full-screen apps, Spaces, and Stage Manager remain incomplete.
 - This is an early preview. Test a short recording before relying on it for an important session.
 
 ## Your files stay on your Mac

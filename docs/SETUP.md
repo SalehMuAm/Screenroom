@@ -6,17 +6,17 @@ Xcode is not needed to run a downloaded app. A source build uses your Mac's arch
 
 ## Install the preview download
 
-The **1.1.0 preview is for Apple silicon (arm64), macOS 15 or later**. It is ad-hoc signed and **not notarized**. It does not yet provide the normal installation experience of a Developer ID signed, notarized Mac app. Intel users should build from source; no Intel prebuilt app is provided.
+The **1.2.0 preview is for Apple silicon (arm64), macOS 15 or later**. It is ad-hoc signed and **not notarized**. It does not yet provide the normal installation experience of a Developer ID signed, notarized Mac app. Intel users should build from source; no Intel prebuilt app is provided.
 
-1. Download the [Screenroom 1.1.0 ZIP](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip) and its [SHA-256 checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip.sha256). The [release notes](https://github.com/SalehMuAm/Screenroom/releases/tag/v1.1.0) describe this preview's changes and limitations.
+1. Download the [Screenroom 1.2.0 ZIP](https://github.com/SalehMuAm/Screenroom/releases/download/v1.2.0/Screenroom-1.2.0-macos-arm64.zip) and its [SHA-256 checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.2.0/Screenroom-1.2.0-macos-arm64.zip.sha256). The [release notes](https://github.com/SalehMuAm/Screenroom/releases/tag/v1.2.0) describe this preview's changes and limitations.
 2. Save both files in **Downloads**, keeping their original names. Open Terminal and verify the ZIP against the published checksum:
 
    ```sh
    cd "$HOME/Downloads"
-   shasum -a 256 -c Screenroom-1.1.0-macos-arm64.zip.sha256
+   shasum -a 256 -c Screenroom-1.2.0-macos-arm64.zip.sha256
    ```
 
-3. Check that verification reports `Screenroom-1.1.0-macos-arm64.zip: OK`. If it fails, do not install that download; download both files again. Expand the ZIP, quit any running Screenroom, and move `Screenroom.app` into **Applications** before opening it.
+3. Check that verification reports `Screenroom-1.2.0-macos-arm64.zip: OK`. If it fails, do not install that download; download both files again. Expand the ZIP, quit any running Screenroom, and move `Screenroom.app` into **Applications** before opening it.
 4. macOS may block the first launch because this preview is not notarized. If you trust this source and verified the download, use the app-specific **Open Anyway** option in **System Settings → Privacy & Security** when available, following [Apple's instructions](https://support.apple.com/en-us/102445). Do not disable Gatekeeper globally. If this route is unavailable, build from source below instead.
 5. Follow [Grant capture access](#grant-capture-access), then try your [first screenshot](#first-screenshot) or [first recording](#first-recording). Updating to a different ad-hoc build may require capture permission again.
 
@@ -136,7 +136,7 @@ If permission seems stuck:
 1. Open Screenroom. Under **Screenshot**, choose **Area** (the default on a fresh installation).
 2. Switch to the browser or other app you want to capture and leave the desired page visible.
 3. Press **⌘⇧6**, then drag to select the area. Press **Escape** to cancel the selection.
-4. The PNG is saved to `~/Pictures/Screenroom/` and a thumbnail appears; click it to annotate. Your edits are saved automatically. Copy or export the edited image to share it; the original screenshot remains saved.
+4. The PNG is saved to `~/Pictures/Screenroom/` and a thumbnail appears; click it to open it, then choose **Edit** to annotate. Your edits are saved automatically. Copy or export the edited image to share it; the original screenshot remains saved.
 
 Screenroom must be running for its global shortcuts to work. Choose **Window** or **Screen** under **Screenshot** for other capture targets. Screenshot and recording targets are remembered separately.
 

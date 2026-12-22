@@ -54,9 +54,12 @@ If you have your own commits on `main`, reconcile them deliberately rather than 
 | `Sources/Screenroom/CaptureThumbnail.swift`, `RecordingIndicator.swift` | Floating panels shown after a capture and while recording. |
 | `Sources/Screenroom/RecordingTrimmer.swift`, `Thumbnails.swift` | Recording trims, library previews, and file details. |
 | `Sources/Screenroom/CaptureLibrary.swift` | Media destinations and the local capture index. |
-| `Sources/Screenroom/LibraryView.swift` | Capture browsing, thumbnails, and native video playback. |
+| `Sources/Screenroom/HomeView.swift`, `Booth.swift` | Capture browsing, and the console that starts captures. |
+| `Sources/Screenroom/RoomView.swift`, `HouseLights.swift` | The viewer, and when its controls appear. |
+| `Sources/Screenroom/RecordingPlayer.swift` | Playback, the timeline, and trimming. |
+| `Sources/Screenroom/ScreenroomStyle.swift` | Colors, type, and button styles. See [the design direction](docs/design/DIRECTION.md). |
 | `Sources/Screenroom/HotKeyManager.swift`, `KeyShortcut.swift` | Global shortcuts, their settings, and key-repeat suppression. |
-| `Sources/Screenroom/CapturePanel.swift`, `WorkspaceView.swift`, `SettingsView.swift` | Capture controls, workspace layout, and settings. |
+| `Sources/Screenroom/WorkspaceView.swift`, `SettingsView.swift` | Window layout and settings. |
 | `Tests/ScreenroomTests/` | XCTest coverage of logic that can run without interactive capture permissions. |
 | `Resources/`, `scripts/` | Bundle metadata, translations, native icon generation, building, signing, and installation. |
 

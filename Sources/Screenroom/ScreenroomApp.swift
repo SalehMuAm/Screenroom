@@ -26,6 +26,7 @@ struct ScreenroomApp: App {
                     model.mainWindow = window
                     window.title = "Screenroom"
                     window.isReleasedWhenClosed = false
+                    RoomWindow.prepare(window)
                     window.setFrameAutosaveName("Screenroom.Main")
                     delegate.hideWindowIfLaunchedAtLogin(window)
                 })
@@ -45,6 +46,17 @@ struct ScreenroomApp: App {
                 Button("Open Image from Clipboard") { model.pasteImage() }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
                     .disabled(model.busy)
+            }
+            CommandGroup(before: .toolbar) {
+                Button("Edit or Trim Capture") { model.editRequests.send() }
+                    .keyboardShortcut("e", modifiers: .command)
+                    .disabled(model.selectedItem == nil)
+                Button("Back to Library") { model.closeCapture() }
+                    .keyboardShortcut("l", modifiers: .command)
+                    .disabled(model.selectedItem == nil)
+                Toggle("Always Show Controls", isOn: Binding(get: { model.alwaysShowsControls }, set: { model.alwaysShowsControls = $0 }))
+                    .keyboardShortcut("t", modifiers: [.command, .option])
+                Divider()
             }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { model.showMainWindow(); model.showingSettings = true }
