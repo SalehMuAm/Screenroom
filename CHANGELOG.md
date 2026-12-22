@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0 — 2026-12-23
+
+- Redesign Screenroom as a small private screening room: one dark look, a new icon, and a library that leads with your latest capture.
+- Open a capture with nothing else on screen. Controls slide in when the pointer nears the top, side, or bottom, and stay put with **Always show controls** or VoiceOver.
+- Play recordings as soon as they open, with a timeline made of their own frames and keys for playing, skipping, and stepping by frame.
+- Trim on the timeline by dragging its ends or pressing I and O.
+- Move between captures with the arrow keys or the strip at the side.
+- View screenshots without changing them. Editing starts from Edit, a double-click, or a tool's key.
+- Take captures from a console at the bottom of the library. The separate Capture page and the sidebar are gone.
+- Screenroom no longer follows the system's light appearance.
+
+### Preview limitations
+
+The downloadable app requires macOS 15 or later and is Apple-silicon-only, ad-hoc signed, and not notarized. New captures, full-screen viewing, and the floating thumbnail's buttons have not been checked by hand since the redesign. Manual checks with full-screen apps, Spaces, and Stage Manager remain incomplete. Intel source builds are not runtime-verified.
+
 ## 1.1.0 — 2026-12-23
 
 - Save annotations automatically and keep them editable. Leaving the editor no longer risks losing them.
