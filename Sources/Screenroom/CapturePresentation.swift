@@ -26,7 +26,7 @@ final class CapturePresentation {
         remember(frontmost)
 
         if ownsFocus {
-            guard let target = previousApplication, isRestorable(target) else {
+            guard let target = restorationTarget() else {
                 throw PresentationError.noPreviousApplication
             }
             // Yield while our window still owns focus. Ordering the last window
@@ -63,6 +63,20 @@ final class CapturePresentation {
               application.activationPolicy == .regular,
               !application.isTerminated else { return }
         previousApplication = application
+    }
+
+    /// The last app used may since have quit or been hidden. Fall back to the app whose
+    /// window is frontmost behind ours, then to Finder for capturing the desktop.
+    private func restorationTarget() -> NSRunningApplication? {
+        if let previousApplication, isRestorable(previousApplication) { return previousApplication }
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
+        for window in windows where window[kCGWindowLayer] as? Int == 0 {
+            if let processID = window[kCGWindowOwnerPID] as? pid_t,
+               let application = NSRunningApplication(processIdentifier: processID), isRestorable(application) {
+                return application
+            }
+        }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first(where: isRestorable)
     }
 
     private func isRestorable(_ application: NSRunningApplication) -> Bool {

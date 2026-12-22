@@ -62,10 +62,12 @@ struct ScreenshotAnnotation: Identifiable, Equatable {
     let strokeWidth: CGFloat
     var text = ""
     var fontSize: CGFloat = 52
+    /// Set only for text too wide for its image, which wraps instead of being cut off.
+    var wrapWidth: CGFloat?
 
     var bounds: CGRect {
         if tool == .text, let point = points.first {
-            return CGRect(origin: point, size: attributedText.size())
+            return CGRect(origin: point, size: textSize)
         }
         guard let first = points.first else { return .zero }
         return points.dropFirst().reduce(CGRect(origin: first, size: .zero)) { bounds, point in
@@ -80,6 +82,46 @@ struct ScreenshotAnnotation: Identifiable, Equatable {
             .font: NSFont.systemFont(ofSize: fontSize, weight: .semibold),
             .foregroundColor: color.nsColor
         ])
+    }
+
+    private var textSize: CGSize {
+        guard let wrapWidth else { return attributedText.size() }
+        let size = attributedText.boundingRect(with: CGSize(width: wrapWidth, height: .greatestFiniteMagnitude),
+                                               options: .usesLineFragmentOrigin).size
+        return CGSize(width: min(ceil(size.width), wrapWidth), height: ceil(size.height))
+    }
+
+    func drawText() {
+        guard let point = points.first else { return }
+        if let wrapWidth {
+            // Lay out at the measured width so lines break exactly where bounds expects.
+            attributedText.draw(with: CGRect(x: point.x, y: point.y, width: wrapWidth, height: textSize.height),
+                                options: .usesLineFragmentOrigin)
+        } else {
+            attributedText.draw(at: point)
+        }
+    }
+
+    /// Places text fully inside the image: shifted from the edges, then wrapped, then
+    /// reduced in size only when a word or the wrapped lines still do not fit.
+    static func text(_ text: String, at point: CGPoint, color: AnnotationColor, strokeWidth: CGFloat,
+                     fontSize: CGFloat, inside imageSize: CGSize) -> ScreenshotAnnotation {
+        var annotation = ScreenshotAnnotation(tool: .text, points: [point], color: color,
+                                              strokeWidth: strokeWidth, text: text, fontSize: fontSize)
+        if annotation.textSize.width > imageSize.width || annotation.textSize.height > imageSize.height {
+            annotation.wrapWidth = imageSize.width
+            let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+            while annotation.fontSize > 6 {
+                let attributes = [NSAttributedString.Key.font: NSFont.systemFont(ofSize: annotation.fontSize, weight: .semibold)]
+                let longestWord = words.map { ($0 as NSString).size(withAttributes: attributes).width }.max() ?? 0
+                if longestWord <= imageSize.width && annotation.textSize.height <= imageSize.height { break }
+                annotation.fontSize = max(6, annotation.fontSize * 0.9)
+            }
+        }
+        let size = annotation.textSize
+        annotation.points = [CGPoint(x: min(point.x, max(0, imageSize.width - size.width)),
+                                     y: min(point.y, max(0, imageSize.height - size.height)))]
+        return annotation
     }
 
     var path: CGPath {
@@ -112,9 +154,9 @@ struct ScreenshotAnnotation: Identifiable, Equatable {
         return path
     }
 
-    func contains(_ point: CGPoint, tolerance: CGFloat) -> Bool {
-        if tool == .text || tool == .rectangle { return bounds.insetBy(dx: -tolerance, dy: -tolerance).contains(point) }
-        if tool == .ellipse, path.contains(point) { return true }
+    func contains(_ point: CGPoint, tolerance: CGFloat, includingInterior: Bool = true) -> Bool {
+        if tool == .text { return bounds.insetBy(dx: -tolerance, dy: -tolerance).contains(point) }
+        if includingInterior, tool == .rectangle || tool == .ellipse, path.contains(point) { return true }
         return path.copy(strokingWithWidth: strokeWidth + tolerance * 2, lineCap: .round,
                          lineJoin: .round, miterLimit: 10).contains(point)
     }
@@ -130,6 +172,13 @@ struct ScreenshotAnnotation: Identifiable, Equatable {
 }
 
 enum AnnotationGeometry {
+    /// Prefers what is visibly under the pointer. The empty middle of a shape counts
+    /// only when nothing else is there, so it cannot block annotations inside it.
+    static func annotation(at point: CGPoint, in annotations: [ScreenshotAnnotation], tolerance: CGFloat) -> ScreenshotAnnotation? {
+        annotations.last { $0.contains(point, tolerance: tolerance, includingInterior: false) }
+            ?? annotations.last { $0.contains(point, tolerance: tolerance) }
+    }
+
     static func fittedRect(imageSize: CGSize, in bounds: CGRect, inset: CGFloat = 28) -> CGRect {
         guard imageSize.width > 0, imageSize.height > 0 else { return .zero }
         let available = bounds.insetBy(dx: inset, dy: inset)
@@ -166,10 +215,10 @@ enum AnnotationRenderer {
             context.setLineWidth(annotation.strokeWidth)
             context.setLineCap(.round)
             context.setLineJoin(.round)
-            if annotation.tool == .text, let point = annotation.points.first {
+            if annotation.tool == .text {
                 NSGraphicsContext.saveGraphicsState()
                 NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-                annotation.attributedText.draw(at: point)
+                annotation.drawText()
                 NSGraphicsContext.restoreGraphicsState()
             } else {
                 context.addPath(annotation.path)
@@ -228,7 +277,9 @@ final class AnnotationEditorModel: ObservableObject {
     @Published var annotations: [ScreenshotAnnotation] = []
     @Published private(set) var savedAnnotations: [ScreenshotAnnotation] = []
     @Published var selectedID: UUID?
-    @Published var tool: AnnotationTool = .arrow
+    @Published var tool: AnnotationTool = .arrow {
+        didSet { if tool != oldValue { status = "" } }
+    }
     @Published var color = AnnotationColor.palette[0]
     @Published var strokeWidth: CGFloat = 6
     @Published var fontSize: CGFloat = 52
@@ -241,7 +292,9 @@ final class AnnotationEditorModel: ObservableObject {
 
     init(imageURL: URL) {
         self.imageURL = imageURL
-        if let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil) {
+        // ImageIO decodes lazily. Read the file now so saving over the original
+        // cannot replace the image underneath the editor.
+        if let data = try? Data(contentsOf: imageURL), let source = CGImageSourceCreateWithData(data as CFData, nil) {
             image = AnnotationImageLoader.uprightImage(from: source)
         } else {
             image = nil
@@ -550,7 +603,7 @@ private final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
         let point = point(for: event)
         dragStart = point
         if model.tool == .select {
-            let hit = model.annotations.reversed().first { $0.contains(point, tolerance: 7 / max(scale, 0.01)) }
+            let hit = AnnotationGeometry.annotation(at: point, in: model.annotations, tolerance: 7 / max(scale, 0.01))
             model.selectedID = hit?.id
             movingOriginal = hit
             beforeMove = hit == nil ? nil : model.annotations
@@ -654,11 +707,7 @@ private final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
     }
 
     private func appendText(_ text: String, at point: CGPoint) {
-        var annotation = ScreenshotAnnotation(tool: .text, points: [point], color: model.color,
-                                              strokeWidth: model.strokeWidth, text: text, fontSize: model.fontSize)
-        let size = annotation.attributedText.size()
-        annotation.points = [CGPoint(x: min(point.x, max(0, model.imageSize.width - size.width)),
-                                     y: min(point.y, max(0, model.imageSize.height - size.height)))]
-        model.append(annotation)
+        model.append(.text(text, at: point, color: model.color, strokeWidth: model.strokeWidth,
+                           fontSize: model.fontSize, inside: model.imageSize))
     }
 }

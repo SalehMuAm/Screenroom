@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Show a floating recording indicator with a timer and Stop button while the main window is hidden. It is left out of the video.
+- Keep the menu bar icon red while recording.
+- Add an optional microphone for recordings. It is off by default and uses the Mac's built-in microphone unless another is chosen.
+- Keep Screenroom's own windows out of full-display and area captures when the main window is hidden.
+- Keep the original image in the editor after saving over it, so removed annotations do not return in later exports.
+- Wrap or shrink text that is too wide for a small screenshot instead of cutting it off.
+- Select annotations that sit inside a rectangle or ellipse.
+- Record the display under the pointer when the pointer is at the top edge of the screen.
+- Explain when a recording is stopped before any video could be saved.
+- Never stop a recording when "Keep Screenroom Open" is chosen.
+- Keep the rest of the library when one entry cannot be read.
+- Capture from the main window even if the previously used app has quit or is hidden.
+- Ask about unsaved annotations only once, after permissions and disk space are checked.
+
 ## 1.0.4 — 2026-10-14
 
 - Keep capture selection over the active app and return focus before screenshots and recordings started from Screenroom.

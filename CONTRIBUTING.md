@@ -116,6 +116,6 @@ Do not upload recordings containing private information or full system logs with
 
 ## Change guidelines
 
-Keep changes focused. Preserve the separation between screenshot and recording preferences, explicit system-audio opt-in, disabled microphone capture, and protection for unsaved annotations. Add targeted tests for changed state transitions or calculations. UI-only changes generally need a manual check rather than tests that mirror implementation details.
+Keep changes focused. Preserve the separation between screenshot and recording preferences, explicit system-audio opt-in, explicit microphone opt-in, and protection for unsaved annotations. Add targeted tests for changed state transitions or calculations. UI-only changes generally need a manual check rather than tests that mirror implementation details.
 
 Do not commit `.build/`, `dist/`, recordings, developer certificates, provisioning profiles, or account credentials. Installation scripts must continue to preserve active recordings and avoid changing the user's privacy grants automatically.

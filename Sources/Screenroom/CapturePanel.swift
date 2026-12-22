@@ -42,21 +42,18 @@ struct CapturePanel: View {
                     }
 
                     if model.mode == .recording {
-                        HStack(spacing: 14) {
-                            Image(systemName: model.systemAudio ? "speaker.wave.2" : "speaker.slash")
-                                .font(.system(size: 19)).frame(width: 28)
-                                .foregroundStyle(ScreenroomStyle.accent)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(model.systemAudio ? "System audio is on" : "System audio is off")
-                                    .font(.system(size: 13, weight: .semibold))
-                                Text(model.systemAudio
-                                     ? "App sounds will be recorded. Microphone stays off."
-                                     : "This recording will be silent. Turn on to include app sounds.")
-                                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                        VStack(spacing: 14) {
+                            audioRow(symbol: model.systemAudio ? "speaker.wave.2" : "speaker.slash",
+                                     title: model.systemAudio ? "System audio is on" : "System audio is off",
+                                     detail: model.systemAudio ? "App sounds will be recorded." : "App sounds won't be recorded.",
+                                     isOn: $model.systemAudio, label: "Include system audio in recording")
+                            Divider()
+                            audioRow(symbol: model.microphone ? "mic" : "mic.slash",
+                                     title: model.microphone ? "Microphone is on" : "Microphone is off",
+                                     detail: model.microphone ? "Your voice will be recorded." : "Turn on to record your voice.",
+                                     isOn: $model.microphone, label: "Include microphone in recording") {
+                                if model.microphone { MicrophonePicker(model: model).labelsHidden().frame(maxWidth: 230) }
                             }
-                            Spacer()
-                            Toggle("System audio", isOn: $model.systemAudio).labelsHidden().toggleStyle(.switch)
-                                .accessibilityLabel("Include system audio in recording")
                         }
                         .padding(16)
                         .background(ScreenroomStyle.canvas, in: RoundedRectangle(cornerRadius: 10))
@@ -115,7 +112,23 @@ struct CapturePanel: View {
             .padding(32)
             .frame(maxWidth: .infinity)
         }
-        .onAppear { model.refreshRecordingStorage() }
+        .onAppear { model.refreshRecordingStorage(); model.refreshMicrophones() }
+    }
+
+    private func audioRow(symbol: String, title: String, detail: String, isOn: Binding<Bool>, label: String,
+                          @ViewBuilder accessory: () -> some View = { EmptyView() }) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol).font(.system(size: 19)).frame(width: 28)
+                .foregroundStyle(ScreenroomStyle.accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 13, weight: .semibold))
+                Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            accessory()
+            Toggle(label, isOn: isOn).labelsHidden().toggleStyle(.switch).accessibilityLabel(label)
+        }
     }
 
     private func sourceButton(_ source: CaptureSource) -> some View {

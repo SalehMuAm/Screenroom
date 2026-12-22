@@ -42,12 +42,13 @@ struct LibraryView: View {
                     .textFieldStyle(.roundedBorder).frame(maxWidth: 210)
             }
             if visibleItems.isEmpty {
+                let empty = emptyState
                 VStack(spacing: 15) {
                     Image(systemName: query.isEmpty ? "square.stack.3d.up" : "magnifyingglass")
                         .font(.system(size: 40, weight: .ultraLight)).foregroundStyle(.secondary)
-                    Text(query.isEmpty ? "Room for your first capture." : "No matching captures")
+                    Text(empty.title)
                         .font(.system(size: 19, weight: .medium, design: .rounded))
-                    Text(query.isEmpty ? "Everything you capture will appear here,\nready for a quick edit or another look." : "Try a different name or capture type.")
+                    Text(empty.detail)
                         .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center).lineSpacing(4)
                     if query.isEmpty {
                         Button("Make a capture") { model.page = .capture }
@@ -72,6 +73,17 @@ struct LibraryView: View {
             }
         }.padding(30)
     }
+
+    private var emptyState: (title: String, detail: String) {
+        if !query.isEmpty { return ("No matching captures", "Try a different name or capture type.") }
+        if model.library.items.isEmpty || filter == .all {
+            return ("Room for your first capture.", "Everything you capture will appear here,\nready for a quick edit or another look.")
+        }
+        return filter == .recording
+            ? ("No recordings yet", "Your screen recordings will appear here.")
+            : ("No screenshots yet", "Your screenshots will appear here.")
+    }
+
     private enum LibraryFilter: String { case all, screenshot, recording }
 }
 

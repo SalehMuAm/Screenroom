@@ -20,7 +20,9 @@ Built with **SwiftUI, AppKit, and ScreenCaptureKit**. No web runtime, third-part
 
 - **Screenshots:** capture an area, a window, or a full display as PNG.
 - **Recordings:** record an entire display immediately, or choose an area or window. Save MP4 at 30 or 60 fps, with dimensions capped at 4K.
-- **Optional system audio:** include sound from the captured software. Microphone capture is always off.
+- **Optional system audio:** include sound from the captured software.
+- **Optional microphone:** narrate with your Mac's built-in microphone, or pick another connected one. It is off by default.
+- **Recording indicator:** a floating timer with a Stop button stays on screen while you record and is left out of the video.
 - **Quick annotations:** freehand drawing, arrows, rectangles, ellipses, text, undo/redo, copy, and export.
 - **Native library:** find screenshots and replay recordings with macOS playback controls.
 - **Menu bar and shortcuts:** capture without keeping the main window open.
@@ -108,7 +110,7 @@ For screenshots, capture or open an image, add your annotations, then copy or ex
 | Recordings | `~/Movies/Screenroom/` |
 | Library index | `~/Library/Application Support/Screenroom/library.json` |
 
-Screenroom does not upload captures, request microphone access, or include analytics. Removing an entry from the library does not delete the original media file.
+Screenroom does not upload captures or include analytics. It asks for microphone access only if you turn on **Microphone** and start a recording. Removing an entry from the library does not delete the original media file.
 
 ## Develop and contribute
 

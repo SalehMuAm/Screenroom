@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Combine
 import SwiftUI
 
@@ -16,22 +17,37 @@ final class AppModel: ObservableObject {
         get { sourcePreferences.source(for: mode) }
         set { sourcePreferences.select(newValue, for: mode) }
     }
-    @Published var errorMessage: String?
+    @Published var errorMessage: String? {
+        // Permission buttons belong to the message that needed them, not to later errors.
+        didSet { if errorMessage == nil { capture.dismissPermissionHelp() } }
+    }
     @Published var notice: String?
     @Published var isTakingScreenshot = false
     @Published var showingSettings = false
     @Published var editorIsDirty = false
     @Published private(set) var recordingStorage = RecordingStorage(availableBytes: nil)
     @AppStorage("systemAudio") var systemAudio = false
+    @AppStorage("microphone") var microphone = false
+    /// Empty until the user picks one; see `Microphones.resolve`.
+    @AppStorage("microphoneDeviceID") var microphoneDeviceID = ""
+    @Published private(set) var microphones: [MicrophoneDevice] = []
+    @Published private var isRequestingMicrophone = false
     @AppStorage("framesPerSecond") var framesPerSecond = 30
     weak var mainWindow: NSWindow?
     private var subscriptions: Set<AnyCancellable> = []
     private var hotKeys: HotKeyManager?
     private let capturePresentation = CapturePresentation()
+    private lazy var recordingIndicator = RecordingIndicator(capture: capture)
 
     init(library: CaptureLibrary? = nil, registerHotKeys: Bool = true) {
         self.library = library ?? CaptureLibrary()
         refreshRecordingStorage()
+        refreshMicrophones()
+        for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
+            NotificationCenter.default.publisher(for: name).receive(on: DispatchQueue.main).sink { [weak self] _ in
+                self?.refreshMicrophones()
+            }.store(in: &subscriptions)
+        }
         capture.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }.store(in: &subscriptions)
@@ -81,8 +97,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var busy: Bool { isTakingScreenshot || capture.isBusy }
+    var busy: Bool { isTakingScreenshot || isRequestingMicrophone || capture.isBusy }
     var isRecording: Bool { capture.state == .recording }
+    private static let microphoneHelp = "Screenroom does not have microphone access. Enable it in System Settings → Privacy & Security → Microphone, or turn off Microphone to record without it."
+    var needsMicrophoneHelp: Bool { errorMessage == Self.microphoneHelp }
+    var activeMicrophone: MicrophoneDevice? {
+        Microphones.resolve(preferredID: microphoneDeviceID, connected: microphones)
+    }
     var shortcutsAvailable: Bool { hotKeys?.allRegistered == true }
 
     func confirmLeavingEditor() -> Bool {
@@ -103,9 +124,9 @@ final class AppModel: ObservableObject {
     }
 
     func takeScreenshot() {
-        guard !busy, mainWindow?.attachedSheet == nil, NSApp.modalWindow == nil, confirmLeavingEditor() else { return }
+        guard !busy, mainWindow?.attachedSheet == nil, NSApp.modalWindow == nil else { return }
         let chosenSource = sourcePreferences.screenshot
-        guard verifyCaptureAccess(for: chosenSource) else { return }
+        guard verifyCaptureAccess(for: chosenSource), confirmLeavingEditor() else { return }
         mode = .screenshot
         editorIsDirty = false
         selectedItem = nil
@@ -133,19 +154,24 @@ final class AppModel: ObservableObject {
     }
 
     func startRecording() {
-        guard !busy, mainWindow?.attachedSheet == nil, NSApp.modalWindow == nil, confirmLeavingEditor() else { return }
+        guard !busy, mainWindow?.attachedSheet == nil, NSApp.modalWindow == nil else { return }
         let chosenSource = sourcePreferences.recording
+        // Ask about unsaved annotations last: once, and only if recording can start.
         guard verifyCaptureAccess(for: chosenSource, directDisplay: chosenSource == .display) else { return }
-        mode = .recording
-        editorIsDirty = false
-        selectedItem = nil
-        errorMessage = nil
-        notice = nil
+        if microphone && !verifyMicrophoneAccess() { return }
         do {
             let destination = try library.newDestination(for: .recording)
             refreshRecordingStorage()
             try recordingStorage.validateForRecording()
+            guard confirmLeavingEditor() else { return }
+            mode = .recording
+            editorIsDirty = false
+            selectedItem = nil
+            errorMessage = nil
+            notice = nil
+            recordingIndicator.prepare()
             capture.startRecording(source: chosenSource, capturesSystemAudio: systemAudio,
+                                   microphoneID: microphone ? activeMicrophone?.id : nil,
                                    framesPerSecond: framesPerSecond, destination: destination) { [self] in
                 try await capturePresentation.prepareForCapture(hiding: mainWindow)
             }
@@ -207,6 +233,42 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Returns true when recording may proceed with the microphone. The first use asks
+    /// macOS for access and then starts the recording if the user allows it.
+    private func verifyMicrophoneAccess() -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            refreshMicrophones()
+            guard activeMicrophone != nil else {
+                errorMessage = "No microphone is connected. Connect one, or turn off Microphone to record without it."
+                showMainWindow()
+                return false
+            }
+            return true
+        case .notDetermined:
+            isRequestingMicrophone = true
+            Task {
+                let granted = await AVCaptureDevice.requestAccess(for: .audio)
+                isRequestingMicrophone = false
+                if granted { startRecording() } else { showMicrophoneHelp() }
+            }
+            return false
+        default:
+            showMicrophoneHelp()
+            return false
+        }
+    }
+
+    private func showMicrophoneHelp() {
+        errorMessage = Self.microphoneHelp
+        showMainWindow()
+    }
+
+    func refreshMicrophones() {
+        let connected = Microphones.connected()
+        if connected != microphones { microphones = connected }
+    }
+
     func revealFolder(for kind: CaptureKind) {
         do { NSWorkspace.shared.open(try library.directory(for: kind)) }
         catch { errorMessage = error.localizedDescription }
@@ -246,14 +308,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard model.busy else { return model.confirmLeavingEditor() ? .terminateNow : .terminateCancel }
         model.showMainWindow()
+        // A starting recording can begin while this alert is open. Decide what the
+        // first button means now, so "Keep Screenroom Open" can never stop it.
+        let offersStop = model.isRecording
         let alert = NSAlert()
-        alert.messageText = model.isRecording ? "Finish your recording first" : "A capture is in progress"
-        alert.informativeText = model.isRecording
+        alert.messageText = offersStop ? "Finish your recording first" : "A capture is in progress"
+        alert.informativeText = offersStop
             ? "Stop the recording and let Screenroom save your video before quitting."
             : "Finish or cancel the current capture before quitting Screenroom."
-        if model.isRecording { alert.addButton(withTitle: "Stop Recording") }
+        if offersStop { alert.addButton(withTitle: "Stop Recording") }
         alert.addButton(withTitle: "Keep Screenroom Open")
-        if alert.runModal() == .alertFirstButtonReturn && model.isRecording {
+        if alert.runModal() == .alertFirstButtonReturn && offersStop && model.isRecording {
             model.capture.stopRecording()
         }
         return .terminateCancel

@@ -122,7 +122,7 @@ For subsequent builds, `./scripts/run.sh` builds, installs, and opens the app in
 
 Start a capture, then follow the macOS permission prompt. In **System Settings → Privacy & Security → Screen & System Audio Recording**, enable the installed Screenroom app. Quit and reopen it if macOS asks. On macOS versions with different wording, look for **Screen Recording**.
 
-Area capture and immediate full-display recording need this access. Window capture uses Apple's content picker. Screenroom never requests microphone access, Accessibility access, or Input Monitoring access.
+Area capture and immediate full-display recording need this access. Window capture uses Apple's content picker. Screenroom asks for microphone access the first time you record with **Microphone** turned on. It never requests Accessibility access or Input Monitoring access.
 
 If permission seems stuck:
 
@@ -143,9 +143,9 @@ Screenroom must be running for its global shortcuts to work. Choose **Window** o
 ## First recording
 
 1. Open Screenroom and choose **Recording**. It defaults to the entire display under your pointer. Choose **Area** or **Window** if you want a selection step.
-2. Turn **System audio** on if you want to capture software audio; it is off on a fresh installation. Microphone audio is never recorded.
+2. Turn **System audio** on if you want to capture software audio; it is off on a fresh installation. Turn **Microphone** on to record your voice; it uses your Mac's built-in microphone unless you choose another one.
 3. Switch to the browser or app you want to record. For a full-display recording, place the pointer on the display you want to capture.
-4. Press **⌘⇧7** to start, then press it again to stop and save. Wait for saving to finish. The MP4 is saved to `~/Movies/Screenroom/`.
+4. Press **⌘⇧7** to start, then press it again to stop and save. A floating timer with a **Stop** button stays on screen while you record; drag it out of the way if needed. It does not appear in the video. Wait for saving to finish. The MP4 is saved to `~/Movies/Screenroom/`.
 
 ## Update Screenroom
 
@@ -173,7 +173,8 @@ Stop recording, export unsaved annotations, and quit Screenroom. Repeat the [bui
 
 | Problem | What to check |
 | --- | --- |
-| No software audio | Turn **System audio** on before recording; it is off on a fresh installation. Play audio in the software you are capturing. Window capture follows the selected content filter; full-display capture is a useful diagnostic. Screenroom excludes its own playback audio and always disables the microphone. |
+| No software audio | Turn **System audio** on before recording; it is off on a fresh installation. Play audio in the software you are capturing. Window capture follows the selected content filter; full-display capture is a useful diagnostic. Screenroom excludes its own playback audio. |
+| No microphone audio | Turn **Microphone** on before recording and check which microphone is selected. Enable Screenroom in **System Settings → Privacy & Security → Microphone**. |
 | Preview says “Includes audio,” but playback is silent | That label confirms an audio track exists, not that it contains sound. Check playback volume and verify the source was producing audio while recording. Protected media may not be capturable. |
 | Recording stops early | Read the saved recording's interruption message. Free disk space: Screenroom warns below 5 GiB and blocks starts below 1 GiB. macOS can interrupt recording under storage pressure even above that minimum. |
 | Shortcut does nothing | Keep Screenroom running, finish any open dialog, and check **Settings** for a shortcut conflict. Another app may already own **⌘⇧6** or **⌘⇧7**. Try the capture button or menu bar command to isolate the problem. |

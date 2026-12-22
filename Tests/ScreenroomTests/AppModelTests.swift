@@ -70,4 +70,18 @@ final class AppModelTests: XCTestCase {
             XCTAssertEqual(model.library.items.count, 1)
         }
     }
+
+    @MainActor
+    func testPermissionButtonsDoNotAppearOnLaterUnrelatedErrors() throws {
+        try withModel { model, root in
+            model.errorMessage = model.capture.friendlyMessage(ScreenCapturePermissionError.accessUnavailable)
+            XCTAssertTrue(model.capture.needsPermissionHelp)
+
+            model.errorMessage = nil
+            model.open(CaptureItem(url: root.appendingPathComponent("moved.png"), kind: .screenshot))
+
+            XCTAssertNotNil(model.errorMessage)
+            XCTAssertFalse(model.capture.needsPermissionHelp)
+        }
+    }
 }

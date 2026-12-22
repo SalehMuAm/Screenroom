@@ -5,6 +5,15 @@ struct ScreenroomApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
 
+    /// The menu bar redraws template symbols in its own color; opt out so this stays red.
+    private static let recordingIcon: NSImage = {
+        let symbol = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .semibold).applying(.init(paletteColors: [.white, .systemRed])))
+        let image = symbol ?? NSImage()
+        image.isTemplate = false
+        return image
+    }()
+
     var body: some Scene {
         Window("Screenroom", id: "main") {
             WorkspaceView(model: model)
@@ -39,10 +48,11 @@ struct ScreenroomApp: App {
         MenuBarExtra {
             MenuBarContent(model: model)
         } label: {
-            Image(systemName: model.isRecording ? "record.circle.fill" : "rectangle.dashed")
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(model.isRecording ? Color.red : Color.primary)
-                .accessibilityLabel(model.isRecording ? "Screenroom is recording" : "Screenroom")
+            if model.isRecording {
+                Image(nsImage: Self.recordingIcon).accessibilityLabel("Screenroom is recording")
+            } else {
+                Image(systemName: "rectangle.dashed").accessibilityLabel("Screenroom")
+            }
         }
     }
 }

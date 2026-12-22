@@ -45,6 +45,12 @@ struct CaptureItem: Identifiable, Codable, Equatable {
     var exists: Bool { FileManager.default.fileExists(atPath: url.path) }
 }
 
+/// Lets one entry this version cannot read be skipped without losing the others.
+private struct ReadableItem: Decodable {
+    let item: CaptureItem?
+    init(from decoder: Decoder) { item = try? CaptureItem(from: decoder) }
+}
+
 @MainActor
 final class CaptureLibrary: ObservableObject {
     @Published private(set) var items: [CaptureItem] = []
@@ -69,7 +75,14 @@ final class CaptureLibrary: ObservableObject {
         }
         if files.fileExists(atPath: indexURL.path) {
             do {
-                items = try JSONDecoder().decode([CaptureItem].self, from: Data(contentsOf: indexURL))
+                let entries = try JSONDecoder().decode([ReadableItem].self, from: Data(contentsOf: indexURL))
+                items = entries.compactMap(\.item)
+                let unreadable = entries.count - items.count
+                if unreadable > 0 {
+                    // Back up the full index before the next save drops these entries.
+                    needsIndexBackup = true
+                    persistenceError = "\(unreadable == 1 ? "1 library entry" : "\(unreadable) library entries") could not be read and will not be shown. No files were deleted. Look for them in Pictures/Screenroom and Movies/Screenroom."
+                }
             } catch {
                 needsIndexBackup = true
                 persistenceError = "The capture library could not be loaded. Your original files are still in Pictures/Screenroom and Movies/Screenroom. \(error.localizedDescription)"
@@ -125,7 +138,7 @@ final class CaptureLibrary: ObservableObject {
                 try FileManager.default.copyItem(at: indexURL, to: backup)
                 indexBackupURL = backup
                 needsIndexBackup = false
-                persistenceError = "The previous library index could not be loaded. A backup was saved at \(backup.path). Your media files were not deleted."
+                persistenceError = "The previous library index could not be fully read. A backup was saved at \(backup.path). Your media files were not deleted."
             }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

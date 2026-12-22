@@ -41,7 +41,12 @@ struct WorkspaceView: View {
             set: { if !$0 { model.errorMessage = nil; model.library.persistenceError = nil } }
         )) {
             Button("OK", role: .cancel) { model.errorMessage = nil; model.library.persistenceError = nil }
-            if model.errorMessage != nil && model.capture.needsPermissionHelp {
+            if model.needsMicrophoneHelp {
+                Button("Open Microphone Settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+                    model.errorMessage = nil
+                }
+            } else if model.errorMessage != nil && model.capture.needsPermissionHelp {
                 Button("Open Screen Recording Settings") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
                     model.errorMessage = nil
@@ -199,7 +204,11 @@ private struct SettingsSheet: View {
                         Text("60 fps · smoother motion").tag(60)
                     }
                     Toggle("Include system audio", isOn: $model.systemAudio)
-                    Text("Records sound from the selected apps or display. Microphone capture is always off.")
+                    Text("Records sound from the selected apps or display.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Toggle("Include microphone", isOn: $model.microphone)
+                    MicrophonePicker(model: model).disabled(!model.microphone)
+                    Text("Records your voice. The microphone is only used while a recording is running.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("Global shortcuts") {
@@ -221,6 +230,19 @@ private struct SettingsSheet: View {
             .disabled(model.busy)
         }
         .padding(24)
-        .frame(width: 500, height: 530)
+        .frame(width: 500, height: 640)
+    }
+}
+
+struct MicrophonePicker: View {
+    @ObservedObject var model: AppModel
+    var body: some View {
+        Picker("Microphone", selection: Binding(
+            get: { model.activeMicrophone?.id ?? "" },
+            set: { model.microphoneDeviceID = $0 }
+        )) {
+            if model.microphones.isEmpty { Text("No microphone connected").tag("") }
+            ForEach(model.microphones) { Text($0.name).tag($0.id) }
+        }
     }
 }
