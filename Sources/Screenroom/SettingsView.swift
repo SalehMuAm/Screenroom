@@ -9,9 +9,9 @@ struct SettingsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             HStack {
-                Text("A few preferences").font(.system(size: 23, weight: .semibold))
+                Text("Settings").font(ScreenroomStyle.display(34)).foregroundStyle(ScreenroomStyle.ink)
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction).buttonStyle(LampButtonStyle())
             }
             .padding(.horizontal, 4)
             Form {
@@ -22,7 +22,11 @@ struct SettingsSheet: View {
                         Text("Open Screenroom").tag(AfterCapture.openApp)
                     }
                     Toggle("Copy screenshots to the clipboard", isOn: $model.copiesScreenshots)
-                    note("The thumbnail lets you copy, annotate, or drag a capture without leaving your app.")
+                    note("The thumbnail lets you copy, open, or drag a capture without leaving your app.")
+                }
+                Section("Viewing") {
+                    Toggle("Always show controls", isOn: $model.alwaysShowsControls)
+                    note("Otherwise only the capture is shown, and the controls appear when the pointer nears the top, side, or bottom.")
                 }
                 Section("Recording") {
                     Picker("Frame rate", selection: $model.framesPerSecond) {
@@ -59,10 +63,13 @@ struct SettingsSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             .disabled(model.busy)
         }
         .padding(24)
         .frame(width: 540, height: 660)
+        .background(ScreenroomStyle.wall)
+        .tint(ScreenroomStyle.lamp)
     }
 
     private func note(_ text: LocalizedStringKey) -> some View {

@@ -4,8 +4,6 @@ import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum WorkspacePage: String { case capture, library }
-
 /// What happens after a capture started from a shortcut or the menu bar.
 enum AfterCapture: String { case thumbnail, openApp }
 
@@ -21,7 +19,6 @@ final class AppModel: ObservableObject {
     /// Separate from `capture` so a screenshot can be taken while a recording runs.
     let screenshots = CaptureService()
     let library: CaptureLibrary
-    @Published var page: WorkspacePage = .capture
     @Published var selectedItem: CaptureItem?
     @Published var mode: CaptureKind = .screenshot
     @Published private var sourcePreferences = CaptureSourcePreferences()
@@ -49,6 +46,10 @@ final class AppModel: ObservableObject {
     @AppStorage("showsClicks") var showsClicks = false
     @AppStorage("afterCapture") var afterCapture = AfterCapture.thumbnail
     @AppStorage("copiesScreenshots") var copiesScreenshots = false
+    /// Keeps the viewer's controls in place instead of hiding them until they are needed.
+    @AppStorage("alwaysShowsControls") var alwaysShowsControls = false
+    /// Asks the open capture to start editing, from the menu bar.
+    let editRequests = PassthroughSubject<Void, Never>()
     @Published private(set) var shortcuts = ShortcutPreferences()
     weak var mainWindow: NSWindow?
     /// Creates the main window. macOS does not make one when the app starts in the background.
@@ -113,8 +114,6 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             let item = self.library.add(url: url, kind: .recording)
             self.recordingWasDelivered = true
-            let notice = self.capture.errorMessage == nil
-                ? String(localized: "Recording saved to library") : String(localized: "Recording ended early · video saved")
             guard self.opensApp(after: self.recordingOrigin) else {
                 self.restore(self.recordingOrigin)
                 self.thumbnail.show(item)
@@ -122,11 +121,11 @@ final class AppModel: ObservableObject {
             }
             // The user may have reopened a screenshot while recording. Keep
             // that editor mounted, including edits awaiting a SwiftUI update.
-            if self.selectedItem == nil {
-                self.selectedItem = item
-                self.page = .library
-            }
-            self.notice = notice
+            let opens = self.selectedItem == nil
+            if opens { self.selectedItem = item }
+            // A recording that opens speaks for itself.
+            if self.capture.errorMessage != nil { self.notice = String(localized: "Recording ended early · video saved") }
+            else if !opens { self.notice = String(localized: "Recording saved to library") }
             self.showMainWindow()
         }
         capture.onRecordingRecovered = { [weak self] url in
@@ -233,8 +232,7 @@ final class AppModel: ObservableObject {
                     return
                 }
                 mode = .screenshot
-                show(item)
-                notice = copiesScreenshots ? String(localized: "Screenshot saved and copied") : String(localized: "Screenshot saved · ready to annotate")
+                present(item)
                 showMainWindow()
             } catch {
                 errorMessage = capture.friendlyMessage(error)
@@ -311,7 +309,7 @@ final class AppModel: ObservableObject {
             return
         }
         guard confirmLeavingEditor() else { return }
-        show(library.add(url: url, kind: .screenshot))
+        present(library.add(url: url, kind: .screenshot))
     }
 
     static let imageTypes: [UTType] = [.png, .jpeg, .tiff, .heic]
@@ -342,7 +340,7 @@ final class AppModel: ObservableObject {
             return
         }
         guard confirmLeavingEditor() else { return }
-        do { show(try library.storeScreenshot(png)) }
+        do { present(try library.storeScreenshot(png)) }
         catch { errorMessage = error.localizedDescription }
     }
 
@@ -405,13 +403,56 @@ final class AppModel: ObservableObject {
             errorMessage = String(localized: "This file was moved or deleted. You can remove its entry from the library.")
             return
         }
-        show(item)
+        present(item)
     }
 
-    private func show(_ item: CaptureItem) {
+    private func present(_ item: CaptureItem) {
         editorIsDirty = false
         selectedItem = item
-        page = .library
+    }
+
+    // MARK: Viewer
+
+    /// Switches the viewer to another capture.
+    func show(_ item: CaptureItem) {
+        guard item.id != selectedItem?.id, confirmLeavingEditor() else { return }
+        notice = nil
+        open(item)
+    }
+
+    /// Newer captures come first, so a step of 1 goes back in time.
+    func showNeighbor(of item: CaptureItem, step: Int) {
+        guard let index = library.items.firstIndex(where: { $0.id == item.id }) else { return }
+        var next = index + step
+        while library.items.indices.contains(next) {
+            if library.items[next].exists { show(library.items[next]); return }
+            next += step
+        }
+    }
+
+    func closeCapture() {
+        guard selectedItem != nil, confirmLeavingEditor() else { return }
+        editorIsDirty = false
+        notice = nil
+        selectedItem = nil
+    }
+
+    /// Escape leaves full screen first, as it does in other players.
+    func leaveFullScreenOrCapture() {
+        if let mainWindow, mainWindow.styleMask.contains(.fullScreen) { mainWindow.toggleFullScreen(nil) } else { closeCapture() }
+    }
+
+    /// The close, minimize, and zoom buttons hide with the rest of the viewer's controls.
+    func showWindowButtons(_ visible: Bool) {
+        guard let bar = mainWindow?.standardWindowButton(.closeButton)?.superview else { return }
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.2; bar.animator().alphaValue = visible ? 1 : 0 }
+    }
+
+    func revealInFinder(_ item: CaptureItem) { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+
+    func openInQuickTime(_ item: CaptureItem) {
+        NSWorkspace.shared.open([item.url], withApplicationAt: URL(fileURLWithPath: "/System/Applications/QuickTime Player.app"),
+                                configuration: NSWorkspace.OpenConfiguration())
     }
 
     /// Opens a capture from outside the main window.

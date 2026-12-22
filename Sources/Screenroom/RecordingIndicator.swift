@@ -31,7 +31,7 @@ final class RecordingIndicator {
     /// can only exclude Screenroom from a video if it already owns a window.
     func prepare() {
         guard panel == nil else { return }
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 280, height: 48),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 240, height: 48),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.title = String(localized: "Screenroom is recording")
         panel.level = .statusBar
@@ -100,12 +100,11 @@ private struct RecordingIndicatorView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Circle().fill(.red).frame(width: 10, height: 10)
+            Circle().fill(ScreenroomStyle.recording).frame(width: 10, height: 10)
                 .opacity(capture.state == .recording ? 1 : 0.45)
                 .accessibilityHidden(true)
             if capture.state == .recording, let start = capture.startedAt {
-                Text("REC").font(.system(size: 12, weight: .bold))
-                Text(start, style: .timer).font(.system(size: 13, weight: .medium).monospacedDigit())
+                Text(start, style: .timer).font(ScreenroomStyle.display(24)).monospacedDigit()
                     .lineLimit(1)
             } else if let seconds = capture.countdownRemaining {
                 Text("Starting in \(seconds)").font(.system(size: 13, weight: .medium).monospacedDigit())
@@ -124,7 +123,8 @@ private struct RecordingIndicatorView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .fixedSize()
                     .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(.red, in: Capsule())
+                    .foregroundStyle(ScreenroomStyle.onLamp)
+                    .background(ScreenroomStyle.recording, in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -132,11 +132,11 @@ private struct RecordingIndicatorView: View {
             .help(isCounting ? Text("Cancel") : Text("Stop and save (\(model.shortcuts[.recording].displayLabel))"))
             .accessibilityLabel(isCounting ? "Cancel recording" : "Stop and save recording")
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(ScreenroomStyle.ink)
         .padding(.leading, 18).padding(.trailing, 9)
-        .frame(width: 280, height: 48)
-        .background(ScreenroomStyle.ink, in: Capsule())
-        .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 1))
+        .frame(width: 240, height: 48)
+        .background(ScreenroomStyle.booth, in: Capsule())
+        .overlay(Capsule().strokeBorder(ScreenroomStyle.hairline, lineWidth: 1))
         .environment(\.colorScheme, .dark)
     }
 }

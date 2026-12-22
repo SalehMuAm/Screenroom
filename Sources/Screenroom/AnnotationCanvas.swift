@@ -4,10 +4,16 @@ import SwiftUI
 
 struct AnnotationCanvas: NSViewRepresentable {
     @ObservedObject var model: AnnotationEditorModel
+    var leave: () -> Void = {}
+    var showNeighbor: (Int) -> Void = { _ in }
 
     func makeNSView(context: Context) -> AnnotationCanvasView { AnnotationCanvasView(model: model) }
     func updateNSView(_ view: AnnotationCanvasView, context: Context) {
         view.model = model
+        view.leave = leave
+        view.showNeighbor = showNeighbor
+        // A ring around the whole picture would frame what should stand alone.
+        view.focusRingType = model.isEditing ? .default : .none
         view.keepImageInView()
         view.window?.invalidateCursorRects(for: view)
     }
@@ -16,6 +22,8 @@ struct AnnotationCanvas: NSViewRepresentable {
 @MainActor
 final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
     var model: AnnotationEditorModel
+    var leave: () -> Void = {}
+    var showNeighbor: (Int) -> Void = { _ in }
     private var draft: ScreenshotAnnotation?
     private var draftCrop: CGRect?
     private var dragStart: CGPoint?
@@ -32,7 +40,6 @@ final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
         setAccessibilityLabel(String(localized: "Screenshot annotation canvas"))
-        setAccessibilityHelp(String(localized: "Press Return to add the chosen annotation. Use the bracket keys to select one, arrow keys to move it, and Option with arrow keys to resize it."))
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -40,6 +47,18 @@ final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
     override var undoManager: UndoManager? { model.history }
     override var focusRingMaskBounds: NSRect { bounds }
     override func drawFocusRingMask() { bounds.fill() }
+
+    /// Keys work as soon as the screenshot is on screen.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.makeFirstResponder(self)
+    }
+
+    override func accessibilityHelp() -> String? {
+        model.isEditing
+            ? String(localized: "Press Return to add the chosen annotation. Use the bracket keys to select one, arrow keys to move it, and Option with arrow keys to resize it.")
+            : String(localized: "Press Return to edit this screenshot.")
+    }
 
     override func accessibilityValue() -> Any? {
         let count = String(localized: "Annotations: \(model.annotations.count)")
@@ -64,7 +83,8 @@ final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
 
     private var visibleArea: CGRect { model.visibleArea }
     private var imageRect: CGRect {
-        let fitted = AnnotationGeometry.fittedRect(imageSize: visibleArea.size, in: bounds)
+        // Small captures are not blown up until they blur. Zoom goes further.
+        let fitted = AnnotationGeometry.fittedRect(imageSize: visibleArea.size, in: bounds, inset: model.isEditing ? 28 : 0, maxScale: 2)
         guard model.zoom > 1 else { return fitted }
         let size = CGSize(width: fitted.width * model.zoom, height: fitted.height * model.zoom)
         return CGRect(x: bounds.midX - size.width / 2 + model.pan.width, y: bounds.midY - size.height / 2 + model.pan.height,
@@ -81,17 +101,17 @@ final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
 
     override func resetCursorRects() {
         super.resetCursorRects()
-        addCursorRect(imageRect.intersection(bounds), cursor: model.tool == .select ? .arrow : .crosshair)
+        addCursorRect(imageRect.intersection(bounds), cursor: !model.isEditing ? (model.zoom > 1 ? .openHand : .arrow) : model.tool == .select ? .arrow : .crosshair)
     }
 
     // MARK: Drawing
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(calibratedRed: 0.105, green: 0.112, blue: 0.125, alpha: 1).setFill()
-        bounds.fill()
         guard let image = model.image, let context = NSGraphicsContext.current?.cgContext, scale > 0 else { return }
         context.saveGState()
-        context.setShadow(offset: CGSize(width: 0, height: -3), blur: 16, color: NSColor.black.withAlphaComponent(0.35).cgColor)
+        if model.isEditing {
+            context.setShadow(offset: CGSize(width: 0, height: -3), blur: 16, color: NSColor.black.withAlphaComponent(0.35).cgColor)
+        }
         // Transparent window corners show this instead of looking like part of the image.
         context.setFillColor(NSColor(white: 0.2, alpha: 1).cgColor)
         context.fill(imageRect)
@@ -100,12 +120,17 @@ final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
         context.translateBy(x: imageRect.minX, y: imageRect.minY)
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: -visibleArea.minX, y: -visibleArea.minY)
+        context.saveGState()
         context.clip(to: visibleArea)
         context.draw(image, in: CGRect(origin: .zero, size: model.imageSize))
         AnnotationRenderer.draw(model.annotations, over: image, in: context)
         if let draft { AnnotationRenderer.draw([draft], over: image, in: context) }
-        if model.tool == .select, let selected = model.selection { drawSelection(selected, in: context) }
-        if model.tool == .crop { drawCrop(in: context) }
+        context.restoreGState()
+        // Handles may sit on the very edge of the picture, so they are not clipped to it.
+        if model.isEditing {
+            if model.tool == .select, let selected = model.selection { drawSelection(selected, in: context) }
+            if model.tool == .crop { drawCrop(in: context) }
+        }
         context.restoreGState()
     }
 
@@ -149,6 +174,11 @@ final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
     // MARK: Mouse
 
     override func mouseDown(with event: NSEvent) {
+        guard model.isEditing else {
+            window?.makeFirstResponder(self)
+            if event.clickCount == 2 { model.beginEditing() }
+            return
+        }
         let location = convert(event.locationInWindow, from: nil)
         // Handles sit on the image edge, so accept presses slightly outside it.
         guard model.image != nil, imageRect.insetBy(dx: -8, dy: -8).contains(location) else { return }
@@ -202,6 +232,11 @@ final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        guard model.isEditing else {
+            // While viewing, dragging moves the zoomed picture, or the window.
+            if model.zoom > 1 { pan(by: CGSize(width: event.deltaX, height: -event.deltaY)) } else { window?.performDrag(with: event) }
+            return
+        }
         guard let dragStart else { return }
         var point = point(for: event)
         let shift = event.modifierFlags.contains(.shift)
@@ -324,12 +359,16 @@ final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
 
     override func keyDown(with event: NSEvent) {
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        guard model.isEditing else { viewingKeyDown(with: event, flags: flags); return }
         switch Int(event.keyCode) {
         case kVK_Escape:
             if let beforeMove { model.annotations = beforeMove }
+            // Escape backs out one step at a time: the drag, the crop, the selection, then editing.
+            let wasIdle = dragStart == nil && model.tool != .crop && model.selectedID == nil
             if dragStart == nil && model.tool == .crop { model.tool = .select }
             endDrag()
             model.selectedID = nil
+            if wasIdle { model.finishEditing() }
         case kVK_Delete, kVK_ForwardDelete: model.deleteSelection()
         case kVK_Return, kVK_ANSI_KeypadEnter: insertAtCenter()
         case kVK_ANSI_LeftBracket where flags.isEmpty: selectNext(-1)
@@ -340,6 +379,19 @@ final class AnnotationCanvasView: NSView, NSUserInterfaceValidations {
             model.tool = tool
         }
         needsDisplay = true
+    }
+
+    /// Before editing, a tool's letter starts editing with that tool in hand.
+    private func viewingKeyDown(with event: NSEvent, flags: NSEvent.ModifierFlags) {
+        switch Int(event.keyCode) {
+        case kVK_Escape: leave()
+        case kVK_Return, kVK_ANSI_KeypadEnter: model.beginEditing()
+        case kVK_UpArrow, kVK_LeftArrow: showNeighbor(-1)
+        case kVK_DownArrow, kVK_RightArrow: showNeighbor(1)
+        default:
+            guard flags.isEmpty, let tool = Self.tool(for: event) else { super.keyDown(with: event); return }
+            model.beginEditing(with: tool)
+        }
     }
 
     /// Letters come from the key's position when the keyboard layout is not Latin.

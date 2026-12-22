@@ -11,10 +11,10 @@ enum Thumbnails {
         return cache
     }()
 
-    static func image(for item: CaptureItem, edits: EditStore) async -> NSImage? {
-        let key = "\(item.id) \(stamp(item.url)) \(stamp(edits.recordURL(for: item.id)))" as NSString
+    static func image(for item: CaptureItem, edits: EditStore, size: Int = 480) async -> NSImage? {
+        let key = "\(size) \(item.id) \(stamp(item.url)) \(stamp(edits.recordURL(for: item.id)))" as NSString
         if let cached = cache.object(forKey: key) { return cached }
-        guard let image = await make(item, edits: edits) else { return nil }
+        guard let image = await make(item, edits: edits, size: size) else { return nil }
         cache.setObject(image, forKey: key)
         return image
     }
@@ -23,24 +23,24 @@ enum Thumbnails {
         ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? 0
     }
 
-    private static func make(_ item: CaptureItem, edits: EditStore) async -> NSImage? {
+    private static func make(_ item: CaptureItem, edits: EditStore, size: Int) async -> NSImage? {
         let url = item.url
         if item.kind == .recording {
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
             generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 480, height: 300)
+            generator.maximumSize = CGSize(width: CGFloat(size), height: CGFloat(size))
             guard let result = try? await generator.image(at: .zero) else { return nil }
             return NSImage(cgImage: result.image, size: .zero)
         }
         return await Task.detached(priority: .utility) {
             if edits.hasEdits(for: item) {
-                return (try? edits.renderedImage(for: item, maxPixelSize: 480)).map { NSImage(cgImage: $0.image, size: .zero) }
+                return (try? edits.renderedImage(for: item, maxPixelSize: CGFloat(size))).map { NSImage(cgImage: $0.image, size: .zero) }
             }
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 480,
+                    kCGImageSourceThumbnailMaxPixelSize: size,
                     kCGImageSourceShouldCacheImmediately: true
                   ] as CFDictionary) else { return nil }
             return NSImage(cgImage: image, size: .zero)

@@ -17,6 +17,8 @@ final class AnnotationEditorModel: ObservableObject {
     @Published var tool: AnnotationTool = .arrow {
         didSet { if tool != oldValue { status = "" } }
     }
+    /// Opening a screenshot only shows it. The tools come out when editing begins.
+    @Published private(set) var isEditing = false
     @Published var color = AnnotationColor.palette[0]
     @Published var strokeWidth: CGFloat = 6
     @Published var fontSize: CGFloat = 52
@@ -139,6 +141,24 @@ final class AnnotationEditorModel: ObservableObject {
         return annotation
     }
 
+    // MARK: Viewing and editing
+
+    func beginEditing(with newTool: AnnotationTool? = nil) {
+        guard image != nil else { return }
+        if let newTool { tool = newTool }
+        resetZoom()
+        isEditing = true
+    }
+
+    func finishEditing() {
+        // The crop tool shows the whole image, and nothing should look selected.
+        if tool == .crop { tool = .select }
+        selectedID = nil
+        status = ""
+        resetZoom()
+        isEditing = false
+    }
+
     // MARK: Style
 
     func select(_ annotation: ScreenshotAnnotation?) {
@@ -250,36 +270,53 @@ final class AnnotationEditorModel: ObservableObject {
     }
 }
 
+/// Shows a screenshot by itself, then becomes an editor on request.
 struct ScreenshotEditor: View {
+    let item: CaptureItem
+    let app: AppModel
+    @ObservedObject var lights: HouseLights
+    let showsControls: Bool
     @StateObject private var model: AnnotationEditorModel
     @State private var showingClearConfirmation = false
-    private let onSave: (URL) -> Void
-    private let onDirtyChange: (Bool) -> Void
 
-    init(item: CaptureItem, store: EditStore, onSave: @escaping (URL) -> Void, onDirtyChange: @escaping (Bool) -> Void = { _ in }) {
-        _model = StateObject(wrappedValue: AnnotationEditorModel(imageURL: item.url, itemID: item.id, store: store))
-        self.onSave = onSave
-        self.onDirtyChange = onDirtyChange
+    private static let toolWidth: CGFloat = 52
+
+    init(item: CaptureItem, app: AppModel, lights: HouseLights, showsControls: Bool) {
+        self.item = item
+        self.app = app
+        self.lights = lights
+        self.showsControls = showsControls
+        _model = StateObject(wrappedValue: AnnotationEditorModel(imageURL: item.url, itemID: item.id, store: app.library.edits))
     }
 
+    private func shows(_ edge: RoomEdge) -> Bool { model.isEditing || showsControls || lights.edges.contains(edge) }
+
     var body: some View {
-        VStack(spacing: 0) {
-            editorToolbar
-            Divider()
+        ZStack {
             if model.image != nil {
-                AnnotationCanvas(model: model)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                AnnotationCanvas(model: model, leave: app.leaveFullScreenOrCapture, showNeighbor: { app.showNeighbor(of: item, step: $0) })
+                    .padding(.top, model.isEditing || showsControls ? EdgeReveal.topHeight : 0)
+                    .padding(.leading, model.isEditing ? Self.toolWidth : showsControls ? EdgeReveal.sideWidth : 0)
+                    .padding(.bottom, model.isEditing || showsControls ? EdgeReveal.statusHeight : 0)
+                    .animation(.spring(duration: 0.4, bounce: 0), value: model.isEditing)
             } else {
                 ContentUnavailableView("Unable to Open Screenshot", systemImage: "photo.badge.exclamationmark",
                                        description: Text(AnnotationEditorError.unreadableImage.localizedDescription))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(nsColor: .windowBackgroundColor))
             }
-            Divider()
-            statusBar
+            statusBar.edgePanel(.bottom, isShown: model.image != nil && shows(.bottom))
+                .frame(maxHeight: .infinity, alignment: .bottom)
+            tools.edgePanel(.side, isShown: model.isEditing)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            topBar.edgePanel(.top, isShown: shows(.top))
+                .frame(maxHeight: .infinity, alignment: .top)
+            Toast(text: model.isEditing ? nil : model.status) { model.status = "" }
+                .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, EdgeReveal.statusHeight + 20)
         }
-        .onAppear { onDirtyChange(model.hasUnsavedEdits) }
-        .onChange(of: model.hasUnsavedEdits) { _, dirty in onDirtyChange(dirty) }
+        .onAppear { app.editorIsDirty = model.hasUnsavedEdits }
+        .onChange(of: model.hasUnsavedEdits) { _, dirty in app.editorIsDirty = dirty }
+        .onChange(of: model.isEditing) { _, editing in lights.isWorking = editing }
+        .onReceive(app.editRequests) { model.beginEditing() }
+        .onDisappear { lights.isWorking = false }
         .alert("Remove All Annotations?", isPresented: $showingClearConfirmation) {
             Button("Cancel", role: .cancel) {}
             Button("Remove All", role: .destructive) { model.change([], action: String(localized: "Clear Annotations")) }
@@ -291,65 +328,73 @@ struct ScreenshotEditor: View {
         } message: { Text(model.errorMessage ?? "") }
     }
 
-    private var statusBar: some View {
-        HStack(spacing: 12) {
-            if model.autosaveFailed {
-                Label("Edits aren't being saved. Save a PNG to keep them.", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange).lineLimit(1)
-            } else {
-                Text(model.status.isEmpty ? model.tool.instruction : model.status)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            Spacer(minLength: 12)
-            if model.image != nil {
+    // MARK: Top
+
+    private var topBar: some View {
+        ZStack {
+            if model.isEditing {
                 HStack(spacing: 6) {
-                    Button { model.setZoom(model.zoom / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }
-                        .disabled(model.zoom <= 1)
-                        .keyboardShortcut("-", modifiers: .command)
-                        .help("Zoom out (⌘−)").accessibilityLabel("Zoom out")
-                    Button { model.resetZoom() } label: {
-                        Text(model.zoom == 1 ? String(localized: "Fit") : Double(model.zoom).formatted(FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))))
-                            .monospacedDigit().frame(minWidth: 38)
-                    }
-                    .keyboardShortcut("0", modifiers: .command)
-                    .help("Fit in window (⌘0)")
-                    Button { model.setZoom(model.zoom * 1.5) } label: { Image(systemName: "plus.magnifyingglass") }
-                        .disabled(model.zoom >= AnnotationEditorModel.zoomRange.upperBound)
-                        .keyboardShortcut("=", modifiers: .command)
-                        .help("Zoom in (⌘+)").accessibilityLabel("Zoom in")
+                    if model.tool == .crop { cropControls } else { styleControls }
+                    Spacer(minLength: 8)
+                    outputButtons
+                    Button("Done") { model.finishEditing() }
+                        .buttonStyle(LampButtonStyle())
+                        .help("Stop editing (Esc)")
+                        .padding(.leading, 6)
                 }
-                .buttonStyle(.plain)
-                Text(verbatim: pixelSizeText(Int(model.outputSize.width), Int(model.outputSize.height)))
-                    .monospacedDigit()
-                    .fixedSize()
+                .buttonStyle(QuietButtonStyle())
+                .roomBar()
+            } else {
+                RoomBar(title: item.caption, detail: nil, back: app.closeCapture) {
+                    outputButtons
+                    Button { app.revealInFinder(item) } label: { Image(systemName: "folder") }
+                        .help(Text("Show in Finder")).accessibilityLabel("Show in Finder")
+                    Button("Edit") { model.beginEditing() }
+                        .buttonStyle(LampButtonStyle())
+                        .disabled(model.image == nil)
+                        .help("Draw on, crop, or redact this screenshot")
+                        .padding(.leading, 6)
+                }
+                .buttonStyle(QuietButtonStyle())
             }
         }
-        .font(.system(size: 11))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 16)
-        .frame(height: 30)
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private var editorToolbar: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 2) {
-                ForEach(AnnotationTool.allCases) { tool in
-                    Button { model.tool = tool } label: {
-                        Image(systemName: tool.symbol)
-                            .font(.system(size: 14, weight: .medium))
-                            .frame(width: 30, height: 29)
-                            .foregroundStyle(model.tool == tool ? Color.accentColor : Color.primary)
-                            .background(model.tool == tool ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
-                            .contentShape(Rectangle())
+    @ViewBuilder private var outputButtons: some View {
+        Button { model.copyText() } label: { Image(systemName: "text.viewfinder") }
+            .disabled(model.image == nil || model.isReadingText)
+            .help("Copy the text in this screenshot")
+            .accessibilityLabel("Copy text from screenshot")
+        Button { model.copy() } label: { Image(systemName: "doc.on.doc") }
+            .disabled(model.image == nil)
+            .keyboardShortcut("c", modifiers: [.command, .shift])
+            .help("Copy the edited image (⇧⌘C)")
+            .accessibilityLabel("Copy")
+        Button { model.save(onSave: app.didSaveEdit) } label: { Image(systemName: "square.and.arrow.down") }
+            .disabled(model.image == nil)
+            .keyboardShortcut("s", modifiers: .command)
+            .help("Save the edited image (⌘S)")
+            .accessibilityLabel("Save PNG")
+    }
+
+    // MARK: Side
+
+    private var tools: some View {
+        VStack(spacing: 2) {
+            ForEach(AnnotationTool.allCases) { tool in
+                Button { model.tool = tool } label: { Image(systemName: tool.symbol).font(.system(size: 15, weight: .medium)) }
+                    .buttonStyle(QuietButtonStyle(isOn: model.tool == tool, minWidth: 36))
+                    // The lamp is on beside the tool in hand.
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(ScreenroomStyle.lamp).frame(width: 3, height: 18).offset(x: -7)
+                            .opacity(model.tool == tool ? 1 : 0)
                     }
-                    .buttonStyle(.plain)
                     .help("\(tool.title) (\(String(tool.key).uppercased()))")
                     .accessibilityLabel(tool.title)
                     .accessibilityAddTraits(model.tool == tool ? .isSelected : [])
-                }
-                Divider().frame(height: 20).padding(.horizontal, 5)
+            }
+            Spacer(minLength: 8)
+            Group {
                 Button { model.history.undo() } label: { Image(systemName: "arrow.uturn.backward") }
                     .disabled(!model.history.canUndo)
                     .help("Undo (⌘Z)")
@@ -362,40 +407,60 @@ struct ScreenshotEditor: View {
                     .disabled(model.annotations.isEmpty)
                     .help("Remove all annotations")
                     .accessibilityLabel("Remove all annotations")
-                Spacer(minLength: 8)
-                Button { model.copyText() } label: { Image(systemName: "text.viewfinder") }
-                    .disabled(model.image == nil || model.isReadingText)
-                    .help("Copy the text in this screenshot")
-                    .accessibilityLabel("Copy text from screenshot")
-                Button { model.copy() } label: { Label("Copy", systemImage: "doc.on.doc") }
-                    .disabled(model.image == nil)
-                    .keyboardShortcut("c", modifiers: [.command, .shift])
-                    .help("Copy the edited image (⇧⌘C)")
-                Button {
-                    model.save { url in
-                        onDirtyChange(false)
-                        onSave(url)
-                    }
-                } label: { Label("Save PNG", systemImage: "square.and.arrow.down") }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(model.image == nil)
-                    .keyboardShortcut("s", modifiers: .command)
-                    .help("Save the edited image (⌘S)")
             }
-            HStack(spacing: 8) {
-                if model.tool == .crop { cropControls } else { styleControls }
-                Spacer(minLength: 0)
-            }
-            .frame(height: 24)
+            .buttonStyle(QuietButtonStyle(minWidth: 36))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .padding(.top, EdgeReveal.topHeight + 8)
+        .padding(.bottom, EdgeReveal.statusHeight + 6)
+        .frame(width: Self.toolWidth)
+        .background(ScreenroomStyle.wall)
     }
 
+    // MARK: Bottom
+
+    private var statusBar: some View {
+        HStack(spacing: 12) {
+            if model.autosaveFailed {
+                Label("Edits aren't being saved. Save a PNG to keep them.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(ScreenroomStyle.lamp)
+            } else if model.isEditing {
+                Text(model.status.isEmpty ? model.tool.instruction : model.status)
+            }
+            Spacer(minLength: 12)
+            HStack(spacing: 0) {
+                Button { model.setZoom(model.zoom / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }
+                    .disabled(model.zoom <= 1)
+                    .keyboardShortcut("-", modifiers: .command)
+                    .help("Zoom out (⌘−)").accessibilityLabel("Zoom out")
+                Button { model.resetZoom() } label: {
+                    Text(model.zoom == 1 ? String(localized: "Fit") : Double(model.zoom).formatted(FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))))
+                        .font(.system(size: 12)).monospacedDigit().frame(minWidth: 38)
+                }
+                .keyboardShortcut("0", modifiers: .command)
+                .help("Fit in window (⌘0)")
+                Button { model.setZoom(model.zoom * 1.5) } label: { Image(systemName: "plus.magnifyingglass") }
+                    .disabled(model.zoom >= AnnotationEditorModel.zoomRange.upperBound)
+                    .keyboardShortcut("=", modifiers: .command)
+                    .help("Zoom in (⌘+)").accessibilityLabel("Zoom in")
+            }
+            .buttonStyle(QuietButtonStyle())
+            Text(verbatim: pixelSizeText(Int(model.outputSize.width), Int(model.outputSize.height)))
+                .monospacedDigit()
+                .fixedSize()
+        }
+        .lineLimit(1)
+        .font(.system(size: 12))
+        .foregroundStyle(ScreenroomStyle.quietInk)
+        .padding(.leading, model.isEditing ? Self.toolWidth + 12 : 16).padding(.trailing, 16)
+        .frame(height: EdgeReveal.statusHeight)
+        .background(ScreenroomStyle.wallBottom)
+    }
+
+    // MARK: Styles
+
     @ViewBuilder private var cropControls: some View {
-        Button("Done") { model.tool = .select }
-        Button("Reset Crop") { model.setCrop(nil) }.disabled(model.crop == nil)
+        Text("Crop").font(ScreenroomStyle.display(24))
+        Button("Reset Crop") { model.setCrop(nil) }.disabled(model.crop == nil).padding(.leading, 6)
     }
 
     @ViewBuilder private var styleControls: some View {
@@ -403,17 +468,17 @@ struct ScreenshotEditor: View {
             Button { model.setColor(color) } label: {
                 Circle()
                     .fill(color.swiftUIColor)
-                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1))
+                    .overlay(Circle().strokeBorder(ScreenroomStyle.ink.opacity(0.35), lineWidth: 1))
                     .frame(width: 17, height: 17)
                     .padding(3)
-                    .overlay(Circle().strokeBorder(model.color == color ? Color.primary.opacity(0.7) : .clear, lineWidth: 1.5))
+                    .overlay(Circle().strokeBorder(model.color == color ? ScreenroomStyle.lamp : .clear, lineWidth: 1.5))
             }
             .buttonStyle(.plain)
             .help(color.localizedName)
             .accessibilityLabel("\(color.localizedName) ink")
             .accessibilityAddTraits(model.color == color ? .isSelected : [])
         }
-        Divider().frame(height: 18).padding(.horizontal, 4)
+        Color.clear.frame(width: 6, height: 1)
         if model.tool == .text {
             TextField("Text to place", text: $model.textToPlace)
                 .textFieldStyle(.roundedBorder)

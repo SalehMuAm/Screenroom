@@ -44,6 +44,20 @@ struct CaptureItem: Identifiable, Codable, Equatable {
     var kind: CaptureKind
     var createdAt: Date = Date()
     var title: String { url.deletingPathExtension().lastPathComponent }
+    /// The kind and time for an automatic file name, or the name someone gave it.
+    var caption: String {
+        let pattern = #"^(Screenshot|Recording) \d{4}-\d\d-\d\d at \d\d\.\d\d\.\d\d [0-9A-F]{4}$"#
+        guard title.range(of: pattern, options: .regularExpression) != nil,
+              let taken = Self.nameDate.date(from: String(title.dropFirst(kind.fileName.count + 1).dropLast(5))) else { return title }
+        return String(localized: "\(kind.title), \(taken.formatted(date: .omitted, time: .shortened))")
+    }
+    /// The date inside an automatic file name, which is the same in every language.
+    static let nameDate: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        return formatter
+    }()
     var exists: Bool { FileManager.default.fileExists(atPath: url.path) }
 }
 
@@ -139,10 +153,7 @@ final class CaptureLibrary: ObservableObject {
         if let custom = customFolder(for: kind), !isUsable(custom) {
             persistenceError = String(localized: "“\(custom.lastPathComponent)” isn't available. This capture is saved in the default folder instead. You can choose another folder in Settings.")
         }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        let name = "\(kind.fileName) \(formatter.string(from: Date())) \(UUID().uuidString.prefix(4))"
+        let name = "\(kind.fileName) \(CaptureItem.nameDate.string(from: Date())) \(UUID().uuidString.prefix(4))"
         return try directory(for: kind).appendingPathComponent(name).appendingPathExtension(kind == .screenshot ? "png" : "mp4")
     }
 

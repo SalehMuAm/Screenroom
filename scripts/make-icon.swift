@@ -40,48 +40,31 @@ func renderIcon(pixels: Int) throws -> Data {
     shadow.shadowOffset = NSSize(width: 0, height: -12)
     NSGraphicsContext.saveGraphicsState()
     shadow.set()
-    color(239, 83, 67).setFill()
+    color(74, 20, 27).setFill()
     tile.fill()
     NSGraphicsContext.restoreGraphicsState()
-    NSGradient(starting: color(255, 127, 99), ending: color(231, 67, 64))!.draw(in: tile, angle: -90)
+    tile.setClip()
+    NSGradient(starting: color(96, 26, 35), ending: color(42, 9, 14))!.draw(in: tile, angle: -90)
 
-    // A quiet inset stroke adds definition without an ornamental border.
-    let innerEdge = NSBezierPath(roundedRect: NSRect(x: 67, y: 67, width: 890, height: 890), xRadius: 199, yRadius: 199)
-    NSColor.white.withAlphaComponent(0.16).setStroke()
-    innerEdge.lineWidth = 3
-    innerEdge.stroke()
+    // Light from the screen falls across the floor of a dark room.
+    let floor = NSBezierPath()
+    floor.move(to: NSPoint(x: 212, y: 372))
+    floor.line(to: NSPoint(x: 812, y: 372))
+    floor.line(to: NSPoint(x: 980, y: 64))
+    floor.line(to: NSPoint(x: 44, y: 64))
+    floor.close()
+    color(142, 74, 44).setFill()
+    floor.fill()
+    color(255, 196, 92).setFill()
+    NSBezierPath(roundedRect: NSRect(x: 192, y: 420, width: 640, height: 400), xRadius: 22, yRadius: 22).fill()
 
-    let screen = NSBezierPath(roundedRect: NSRect(x: 247, y: 365, width: 530, height: 352), xRadius: 48, yRadius: 48)
-    color(255, 248, 242).setStroke()
-    screen.lineWidth = 42
-    screen.stroke()
-    let stand = NSBezierPath()
-    stand.lineCapStyle = .round
-    stand.lineJoinStyle = .round
-    stand.lineWidth = 36
-    stand.move(to: NSPoint(x: 512, y: 353))
-    stand.line(to: NSPoint(x: 512, y: 283))
-    stand.move(to: NSPoint(x: 421, y: 279))
-    stand.line(to: NSPoint(x: 603, y: 279))
-    stand.stroke()
-
-    // One capture corner inside the monitor makes the mark legible as a screen tool.
-    let corner = NSBezierPath()
-    corner.lineCapStyle = .round
-    corner.lineJoinStyle = .round
-    corner.lineWidth = 24
-    corner.move(to: NSPoint(x: 329, y: 562))
-    corner.line(to: NSPoint(x: 329, y: 632))
-    corner.line(to: NSPoint(x: 399, y: 632))
-    NSColor.white.withAlphaComponent(0.72).setStroke()
-    corner.stroke()
-
-    let dotBackdrop = NSBezierPath(ovalIn: NSRect(x: 648, y: 254, width: 168, height: 168))
-    color(243, 85, 69).setFill()
-    dotBackdrop.fill()
-    let dot = NSBezierPath(ovalIn: NSRect(x: 673, y: 279, width: 118, height: 118))
-    color(255, 248, 242).setFill()
-    dot.fill()
+    // One armchair: the room is yours.
+    color(42, 9, 14).setFill()
+    for (seat, radius) in [(NSRect(x: 382, y: 0, width: 260, height: 300), 70),
+                           (NSRect(x: 326, y: 0, width: 70, height: 190), 35),
+                           (NSRect(x: 628, y: 0, width: 70, height: 190), 35)] as [(NSRect, CGFloat)] {
+        NSBezierPath(roundedRect: seat, xRadius: radius, yRadius: radius).fill()
+    }
 
     guard let png = bitmap.representation(using: .png, properties: [:]) else {
         throw NSError(domain: "ScreenroomIcon", code: 2, userInfo: [NSLocalizedDescriptionKey: "Could not encode the icon as PNG."])
