@@ -1,18 +1,22 @@
 import SwiftUI
 
 @main
+enum Launcher {
+    static func main() {
+        // macOS mirrors the layout only when the whole system runs in a right-to-left
+        // language. This also covers choosing one for Screenroom alone. It lasts for
+        // this launch and has no effect in left-to-right languages.
+        let defaults = UserDefaults.standard
+        var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        arguments["AppleTextDirection"] = true
+        defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        ScreenroomApp.main()
+    }
+}
+
 struct ScreenroomApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
-
-    /// The menu bar redraws template symbols in its own color; opt out so this stays red.
-    private static let recordingIcon: NSImage = {
-        let symbol = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 15, weight: .semibold).applying(.init(paletteColors: [.white, .systemRed])))
-        let image = symbol ?? NSImage()
-        image.isTemplate = false
-        return image
-    }()
 
     var body: some Scene {
         Window("Screenroom", id: "main") {
@@ -20,10 +24,10 @@ struct ScreenroomApp: App {
                 .frame(minWidth: 920, minHeight: 640)
                 .background(WindowAccessor { window in
                     model.mainWindow = window
-                    delegate.model = model
                     window.title = "Screenroom"
                     window.isReleasedWhenClosed = false
                     window.setFrameAutosaveName("Screenroom.Main")
+                    delegate.hideWindowIfLaunchedAtLogin(window)
                 })
         }
         .defaultSize(width: 1100, height: 760)
@@ -31,12 +35,15 @@ struct ScreenroomApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Screenshot") { model.takeScreenshot() }
-                    .disabled(model.busy)
+                    .disabled(!model.canTakeScreenshot)
                 Button(model.isRecording ? "Stop Recording" : "New Recording") { model.toggleRecording() }
                     .disabled(model.isTakingScreenshot || model.capture.state == .stopping)
                 Divider()
                 Button("Open Image…") { model.openImage() }
                     .keyboardShortcut("o", modifiers: .command)
+                    .disabled(model.busy)
+                Button("Open Image from Clipboard") { model.pasteImage() }
+                    .keyboardShortcut("v", modifiers: [.command, .shift])
                     .disabled(model.busy)
             }
             CommandGroup(replacing: .appSettings) {
@@ -48,11 +55,46 @@ struct ScreenroomApp: App {
         MenuBarExtra {
             MenuBarContent(model: model)
         } label: {
-            if model.isRecording {
-                Image(nsImage: Self.recordingIcon).accessibilityLabel("Screenroom is recording")
-            } else {
-                Image(systemName: "rectangle.dashed").accessibilityLabel("Screenroom")
+            // The menu bar icon exists however the app starts, so the parts that must
+            // work without a window are connected here.
+            MenuBarLabel(clock: model.clock) { openWindow in
+                delegate.model = model
+                model.openMainWindow = {
+                    delegate.windowRequested()
+                    openWindow(id: "main")
+                }
             }
+        }
+    }
+}
+
+private struct MenuBarLabel: View {
+    @ObservedObject var clock: RecordingClock
+    let onReady: (OpenWindowAction) -> Void
+    @Environment(\.openWindow) private var openWindow
+
+    /// The menu bar redraws template symbols in its own color; opt out so this stays red.
+    private static let recordingIcon: NSImage = {
+        let symbol = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .semibold).applying(.init(paletteColors: [.white, .systemRed])))
+        let image = symbol ?? NSImage()
+        image.isTemplate = false
+        return image
+    }()
+
+    var body: some View {
+        icon.onAppear { onReady(openWindow) }
+    }
+
+    @ViewBuilder private var icon: some View {
+        if let elapsed = clock.elapsed {
+            HStack(spacing: 4) {
+                Image(nsImage: Self.recordingIcon)
+                Text(verbatim: elapsed).monospacedDigit()
+            }
+            .accessibilityLabel("Screenroom is recording")
+        } else {
+            Image(systemName: "rectangle.dashed").accessibilityLabel("Screenroom")
         }
     }
 }
@@ -79,7 +121,7 @@ private struct MenuBarContent: View {
     var body: some View {
         if model.isRecording {
             Text("Recording in progress")
-            Button("Stop & Save Recording    ⇧⌘7") { model.toggleRecording() }
+            Button("Stop & Save Recording    \(model.shortcuts[.recording].displayLabel)") { model.toggleRecording() }
             Divider()
         } else if model.capture.isBusy {
             Text(model.capture.state == .stopping ? "Saving recording…" : "Preparing capture…")
@@ -88,8 +130,8 @@ private struct MenuBarContent: View {
             }
             Divider()
         }
-        Button("Take Screenshot    ⇧⌘6") { model.takeScreenshot() }.disabled(model.busy)
-        Button("Start Recording    ⇧⌘7") { model.startRecording() }.disabled(model.busy)
+        Button("Take Screenshot    \(model.shortcuts[.screenshot].displayLabel)") { model.takeScreenshot() }.disabled(!model.canTakeScreenshot)
+        Button("Start Recording    \(model.shortcuts[.recording].displayLabel)") { model.startRecording() }.disabled(model.busy)
         Divider()
         Button("Open Screenroom") { model.showMainWindow() }
         Button("Open Screenshots Folder") { model.revealFolder(for: .screenshot) }

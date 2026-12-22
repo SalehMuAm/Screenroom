@@ -1,0 +1,3 @@
+"NSScreenCaptureUsageDescription" = "يلتقط Screenroom الشاشة أو النافذة التي تختارها، ولا يلتقط غيرها.";
+"NSAudioCaptureUsageDescription" = "يسجّل Screenroom صوت التطبيقات إذا فعّلت صوت النظام.";
+"NSMicrophoneUsageDescription" = "يسجّل Screenroom صوتك أثناء تسجيل الشاشة إذا فعّلت الميكروفون.";

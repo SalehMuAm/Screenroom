@@ -5,7 +5,7 @@ enum ScreenCapturePermissionError: LocalizedError {
     case accessUnavailable
 
     var errorDescription: String? {
-        "This capture needs Screen Recording access. Enable Screenroom in System Settings → Privacy & Security → Screen & System Audio Recording, then quit Screenroom and reopen it from Applications. If it is already enabled, quit and reopen Screenroom before trying again."
+        String(localized: "This capture needs Screen Recording access. Enable Screenroom in System Settings → Privacy & Security → Screen & System Audio Recording, then quit Screenroom and reopen it from Applications. If it is already enabled, quit and reopen Screenroom before trying again.")
     }
 }
 

@@ -6,20 +6,25 @@ import SwiftUI
 /// this panel is what shows that a recording is running and how to end it.
 @MainActor
 final class RecordingIndicator {
-    private let capture: CaptureService
+    private unowned let model: AppModel
+    private var capture: CaptureService { model.capture }
     private var panel: NSPanel?
-    private var subscription: AnyCancellable?
+    private var subscriptions: Set<AnyCancellable> = []
 
-    init(capture: CaptureService) {
-        self.capture = capture
-        subscription = capture.$state.removeDuplicates().sink { [weak self] state in
+    init(model: AppModel) {
+        self.model = model
+        // The state stays at choosing during a countdown, so follow it separately.
+        model.capture.$countdownRemaining.map { $0 != nil }.removeDuplicates().sink { [weak self] isCounting in
+            if isCounting { self?.show() }
+        }.store(in: &subscriptions)
+        model.capture.$state.removeDuplicates().sink { [weak self] state in
             guard let self else { return }
             switch state {
             case .starting where self.capture.isRecordingOperation: show()
             case .recording, .stopping: break
             default: panel?.orderOut(nil)
             }
-        }
+        }.store(in: &subscriptions)
     }
 
     /// Creates the panel's window before the capture filter is built. ScreenCaptureKit
@@ -28,7 +33,7 @@ final class RecordingIndicator {
         guard panel == nil else { return }
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 280, height: 48),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = "Screenroom recording"
+        panel.title = String(localized: "Screenroom is recording")
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isReleasedWhenClosed = false
@@ -38,7 +43,7 @@ final class RecordingIndicator {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        panel.contentView = ClickThroughHostingView(rootView: RecordingIndicatorView(capture: capture))
+        panel.contentView = ClickThroughHostingView(rootView: RecordingIndicatorView(capture: capture, model: model))
         self.panel = panel
     }
 
@@ -61,8 +66,37 @@ final class RecordingIndicator {
     }
 }
 
+/// Ticks once a second for the menu bar, and only while a recording runs. It is separate
+/// from AppModel so the rest of the interface is not redrawn every second.
+@MainActor
+final class RecordingClock: ObservableObject {
+    @Published private(set) var elapsed: String?
+    private var subscription: AnyCancellable?
+    private var timer: AnyCancellable?
+
+    init(capture: CaptureService) {
+        subscription = capture.$startedAt.removeDuplicates().sink { [weak self] start in
+            guard let self else { return }
+            timer = nil
+            elapsed = start.map { _ in Self.format(0) }
+            guard let start else { return }
+            timer = Timer.publish(every: 1, tolerance: 0.1, on: .main, in: .common).autoconnect().sink { [weak self] now in
+                self?.elapsed = Self.format(now.timeIntervalSince(start))
+            }
+        }
+    }
+
+    nonisolated static func format(_ interval: TimeInterval) -> String {
+        let seconds = max(0, Int(interval.rounded()))
+        let (hours, minutes) = (seconds / 3600, seconds / 60 % 60)
+        return hours > 0 ? String(format: "%d:%02d:%02d", locale: .current, hours, minutes, seconds % 60) : String(format: "%d:%02d", locale: .current, minutes, seconds % 60)
+    }
+}
+
 private struct RecordingIndicatorView: View {
     @ObservedObject var capture: CaptureService
+    let model: AppModel
+    private var isCounting: Bool { capture.countdownRemaining != nil }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -73,6 +107,9 @@ private struct RecordingIndicatorView: View {
                 Text("REC").font(.system(size: 12, weight: .bold))
                 Text(start, style: .timer).font(.system(size: 13, weight: .medium).monospacedDigit())
                     .lineLimit(1)
+            } else if let seconds = capture.countdownRemaining {
+                Text("Starting in \(seconds)").font(.system(size: 13, weight: .medium).monospacedDigit())
+                    .contentTransition(.numericText(countsDown: true))
             } else {
                 Text(capture.state == .stopping ? "Saving…" : "Starting…").font(.system(size: 13, weight: .medium))
             }
@@ -83,7 +120,7 @@ private struct RecordingIndicatorView: View {
             }
             Spacer(minLength: 0)
             Button { capture.stopRecording() } label: {
-                Label("Stop", systemImage: "stop.fill")
+                Label(isCounting ? "Cancel" : "Stop", systemImage: isCounting ? "xmark" : "stop.fill")
                     .font(.system(size: 12, weight: .semibold))
                     .fixedSize()
                     .padding(.horizontal, 12).padding(.vertical, 7)
@@ -92,8 +129,8 @@ private struct RecordingIndicatorView: View {
             }
             .buttonStyle(.plain)
             .disabled(capture.state == .stopping)
-            .help("Stop and save (⇧⌘7)")
-            .accessibilityLabel("Stop and save recording")
+            .help(isCounting ? Text("Cancel") : Text("Stop and save (\(model.shortcuts[.recording].displayLabel))"))
+            .accessibilityLabel(isCounting ? "Cancel recording" : "Stop and save recording")
         }
         .foregroundStyle(.white)
         .padding(.leading, 18).padding(.trailing, 9)

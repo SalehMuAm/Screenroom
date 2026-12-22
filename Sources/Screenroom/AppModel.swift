@@ -2,12 +2,24 @@ import AppKit
 import AVFoundation
 import Combine
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum WorkspacePage: String { case capture, library }
+
+/// What happens after a capture started from a shortcut or the menu bar.
+enum AfterCapture: String { case thumbnail, openApp }
+
+/// Where the user was when a capture began. Defaults to Screenroom's own window.
+private struct CaptureOrigin {
+    var wasUsingApp = true
+    var windowWasVisible = true
+}
 
 @MainActor
 final class AppModel: ObservableObject {
     let capture = CaptureService()
+    /// Separate from `capture` so a screenshot can be taken while a recording runs.
+    let screenshots = CaptureService()
     let library: CaptureLibrary
     @Published var page: WorkspacePage = .capture
     @Published var selectedItem: CaptureItem?
@@ -33,11 +45,22 @@ final class AppModel: ObservableObject {
     @Published private(set) var microphones: [MicrophoneDevice] = []
     @Published private var isRequestingMicrophone = false
     @AppStorage("framesPerSecond") var framesPerSecond = 30
+    @AppStorage("recordingCountdown") var countdown = 0
+    @AppStorage("showsClicks") var showsClicks = false
+    @AppStorage("afterCapture") var afterCapture = AfterCapture.thumbnail
+    @AppStorage("copiesScreenshots") var copiesScreenshots = false
+    @Published private(set) var shortcuts = ShortcutPreferences()
     weak var mainWindow: NSWindow?
+    /// Creates the main window. macOS does not make one when the app starts in the background.
+    var openMainWindow: (() -> Void)?
     private var subscriptions: Set<AnyCancellable> = []
     private var hotKeys: HotKeyManager?
     private let capturePresentation = CapturePresentation()
-    private lazy var recordingIndicator = RecordingIndicator(capture: capture)
+    private lazy var recordingIndicator = RecordingIndicator(model: self)
+    private(set) lazy var clock = RecordingClock(capture: capture)
+    private lazy var thumbnail = CaptureThumbnail(model: self)
+    private var recordingOrigin = CaptureOrigin()
+    private var recordingWasDelivered = false
 
     init(library: CaptureLibrary? = nil, registerHotKeys: Bool = true) {
         self.library = library ?? CaptureLibrary()
@@ -48,7 +71,12 @@ final class AppModel: ObservableObject {
                 self?.refreshMicrophones()
             }.store(in: &subscriptions)
         }
+        capture.peer = screenshots
+        screenshots.peer = capture
         capture.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }.store(in: &subscriptions)
+        screenshots.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }.store(in: &subscriptions)
         self.library.objectWillChange.sink { [weak self] _ in
@@ -59,7 +87,7 @@ final class AppModel: ObservableObject {
                 guard let self, !self.capture.isBusy else { return }
                 self.errorMessage = message
                 if self.selectedItem?.kind == .recording {
-                    self.notice = "Recording ended early · video saved"
+                    self.notice = String(localized: "Recording ended early · video saved")
                 }
                 self.showMainWindow()
             }
@@ -67,29 +95,45 @@ final class AppModel: ObservableObject {
         capture.$state.dropFirst().sink { [weak self] state in
             if state == .idle {
                 Task { @MainActor in
-                    guard let self, self.capture.state == .idle, !self.isTakingScreenshot else { return }
+                    guard let self, self.capture.state == .idle else { return }
+                    self.refreshRecordingStorage()
                     // Errors can arrive while the video is still being finalized.
                     // Surface them once idle instead of silently reporting success.
-                    if let message = self.capture.errorMessage { self.errorMessage = message }
-                    self.refreshRecordingStorage()
-                    self.showMainWindow()
+                    if let message = self.capture.errorMessage {
+                        self.errorMessage = message
+                        self.showMainWindow()
+                    } else if !self.recordingWasDelivered {
+                        // Cancelled: go back to whatever the user was doing.
+                        self.restore(self.recordingOrigin)
+                    }
                 }
             }
         }.store(in: &subscriptions)
         capture.onRecordingFinished = { [weak self] url in
             guard let self else { return }
             let item = self.library.add(url: url, kind: .recording)
+            self.recordingWasDelivered = true
+            let notice = self.capture.errorMessage == nil
+                ? String(localized: "Recording saved to library") : String(localized: "Recording ended early · video saved")
+            guard self.opensApp(after: self.recordingOrigin) else {
+                self.restore(self.recordingOrigin)
+                self.thumbnail.show(item)
+                return
+            }
             // The user may have reopened a screenshot while recording. Keep
             // that editor mounted, including edits awaiting a SwiftUI update.
             if self.selectedItem == nil {
                 self.selectedItem = item
                 self.page = .library
             }
-            self.notice = self.capture.errorMessage == nil ? "Recording saved to library" : "Recording ended early · video saved"
+            self.notice = notice
             self.showMainWindow()
         }
+        capture.onRecordingRecovered = { [weak self] url in
+            self?.library.add(url: url, kind: .recording)
+        }
         if registerHotKeys {
-            hotKeys = HotKeyManager(onScreenshot: { [weak self] in
+            hotKeys = HotKeyManager(shortcuts: shortcuts, onScreenshot: { [weak self] in
                 self?.takeScreenshot()
             }, onRecording: { [weak self] in
                 self?.toggleRecording()
@@ -98,57 +142,103 @@ final class AppModel: ObservableObject {
     }
 
     var busy: Bool { isTakingScreenshot || isRequestingMicrophone || capture.isBusy }
+    /// Screenshots also work during a recording, once it is under way.
+    var canTakeScreenshot: Bool { !isTakingScreenshot && !isRequestingMicrophone && (!capture.isBusy || isRecording) }
     var isRecording: Bool { capture.state == .recording }
-    private static let microphoneHelp = "Screenroom does not have microphone access. Enable it in System Settings → Privacy & Security → Microphone, or turn off Microphone to record without it."
+    private static let microphoneHelp = String(localized: "Screenroom does not have microphone access. Enable it in System Settings → Privacy & Security → Microphone, or turn off Microphone to record without it.")
     var needsMicrophoneHelp: Bool { errorMessage == Self.microphoneHelp }
     var activeMicrophone: MicrophoneDevice? {
         Microphones.resolve(preferredID: microphoneDeviceID, connected: microphones)
     }
     var shortcutsAvailable: Bool { hotKeys?.allRegistered == true }
 
+    /// Returns false when macOS or the other Screenroom action already uses the shortcut.
+    func setShortcut(_ shortcut: KeyShortcut, for action: ShortcutAction) -> Bool {
+        guard shortcuts.canUse(shortcut, for: action) else { return false }
+        shortcuts.set(shortcut, for: action)
+        hotKeys?.register(shortcuts)
+        return true
+    }
+
+    func resetShortcuts() {
+        shortcuts.reset()
+        hotKeys?.register(shortcuts)
+    }
+
+    /// Lets a shortcut be typed into Settings without also running it.
+    func pauseShortcuts(_ paused: Bool) {
+        if paused { hotKeys?.unregisterAll() } else { hotKeys?.register(shortcuts) }
+        objectWillChange.send()
+    }
+
     func confirmLeavingEditor() -> Bool {
         guard editorIsDirty else { return true }
         showMainWindow()
         let alert = NSAlert()
-        alert.messageText = "Leave your unsaved annotations?"
-        alert.informativeText = "Your original screenshot is saved. Export the edited image before leaving to keep your annotations."
-        alert.addButton(withTitle: "Keep Editing")
-        alert.addButton(withTitle: "Discard Annotations")
+        alert.messageText = String(localized: "Leave your unsaved annotations?")
+        alert.informativeText = String(localized: "Your original screenshot is saved. Export the edited image before leaving to keep your annotations.")
+        alert.addButton(withTitle: String(localized: "Keep Editing"))
+        alert.addButton(withTitle: String(localized: "Discard Annotations"))
         return alert.runModal() == .alertSecondButtonReturn
     }
 
     func showMainWindow() {
-        guard let mainWindow else { return }
-        NSApp.activate(ignoringOtherApps: true)
-        mainWindow.makeKeyAndOrderFront(nil)
+        guard mainWindow != nil || openMainWindow != nil else { return }
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        if let mainWindow { mainWindow.makeKeyAndOrderFront(nil) } else { openMainWindow?() }
+    }
+
+    // MARK: Returning from a capture
+
+    private var currentOrigin: CaptureOrigin {
+        let visible = mainWindow?.isVisible == true
+        return CaptureOrigin(wasUsingApp: visible && NSApplication.shared.isActive, windowWasVisible: visible)
+    }
+
+    private func opensApp(after origin: CaptureOrigin) -> Bool { origin.wasUsingApp || afterCapture == .openApp }
+
+    /// Puts the window back without taking focus from the app the user was working in.
+    private func restore(_ origin: CaptureOrigin) {
+        if origin.wasUsingApp { showMainWindow() }
+        else if origin.windowWasVisible { mainWindow?.orderBack(nil) }
+    }
+
+    private func hideForCapture() async throws {
+        try await capturePresentation.prepareForCapture(hiding: mainWindow?.isVisible == true ? mainWindow : nil)
     }
 
     func takeScreenshot() {
-        guard !busy, mainWindow?.attachedSheet == nil, NSApp.modalWindow == nil else { return }
+        guard canTakeScreenshot, mainWindow?.attachedSheet == nil, NSApp.modalWindow == nil else { return }
         let chosenSource = sourcePreferences.screenshot
-        guard verifyCaptureAccess(for: chosenSource), confirmLeavingEditor() else { return }
-        mode = .screenshot
-        editorIsDirty = false
-        selectedItem = nil
+        guard verifyCaptureAccess(for: chosenSource) else { return }
+        let origin = currentOrigin
+        let opensEditor = opensApp(after: origin)
+        // Edits save themselves, so this asks only when that has failed.
+        if opensEditor && !confirmLeavingEditor() { return }
+        thumbnail.dismiss()
         errorMessage = nil
         notice = nil
         isTakingScreenshot = true
         Task {
-            defer {
-                isTakingScreenshot = false
-                showMainWindow()
-            }
+            defer { isTakingScreenshot = false }
             do {
-                try await capturePresentation.prepareForCapture(hiding: mainWindow)
-                if let url = try await capture.takeScreenshot(source: chosenSource) {
-                    let item = try library.storeScreenshot(from: url)
-                    try? FileManager.default.removeItem(at: url)
-                    selectedItem = item
-                    page = .library
-                    notice = "Screenshot saved · ready to annotate"
+                try await hideForCapture()
+                guard let url = try await screenshots.takeScreenshot(source: chosenSource) else { restore(origin); return }
+                defer { try? FileManager.default.removeItem(at: url) }
+                let item = try library.storeScreenshot(from: url)
+                if copiesScreenshots { copyImage(item) }
+                guard opensEditor else {
+                    restore(origin)
+                    thumbnail.show(item)
+                    return
                 }
+                mode = .screenshot
+                show(item)
+                notice = copiesScreenshots ? String(localized: "Screenshot saved and copied") : String(localized: "Screenshot saved · ready to annotate")
+                showMainWindow()
             } catch {
                 errorMessage = capture.friendlyMessage(error)
+                showMainWindow()
             }
         }
     }
@@ -163,17 +253,24 @@ final class AppModel: ObservableObject {
             let destination = try library.newDestination(for: .recording)
             refreshRecordingStorage()
             try recordingStorage.validateForRecording()
-            guard confirmLeavingEditor() else { return }
-            mode = .recording
-            editorIsDirty = false
-            selectedItem = nil
+            let origin = currentOrigin
+            if opensApp(after: origin) {
+                guard confirmLeavingEditor() else { return }
+                mode = .recording
+                editorIsDirty = false
+                selectedItem = nil
+            }
+            recordingOrigin = origin
+            recordingWasDelivered = false
+            thumbnail.dismiss()
             errorMessage = nil
             notice = nil
             recordingIndicator.prepare()
             capture.startRecording(source: chosenSource, capturesSystemAudio: systemAudio,
                                    microphoneID: microphone ? activeMicrophone?.id : nil,
-                                   framesPerSecond: framesPerSecond, destination: destination) { [self] in
-                try await capturePresentation.prepareForCapture(hiding: mainWindow)
+                                   framesPerSecond: framesPerSecond, showsClicks: showsClicks,
+                                   countdown: countdown, destination: destination) { [self] in
+                try await hideForCapture()
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -182,9 +279,8 @@ final class AppModel: ObservableObject {
     }
 
     func toggleRecording() {
-        guard !isTakingScreenshot else { return }
         switch capture.state {
-        case .idle: startRecording()
+        case .idle: if !isTakingScreenshot { startRecording() }
         case .choosing: capture.cancelSelection()
         case .starting, .recording: capture.stopRecording()
         case .stopping: break
@@ -200,8 +296,8 @@ final class AppModel: ObservableObject {
     func openImage() {
         guard !busy, mainWindow?.attachedSheet == nil, NSApp.modalWindow == nil else { return }
         let panel = NSOpenPanel()
-        panel.title = "Open an image to annotate"
-        panel.allowedContentTypes = [.png, .jpeg, .tiff, .heic]
+        panel.title = String(localized: "Open an image to annotate")
+        panel.allowedContentTypes = Self.imageTypes
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         openImage(at: url)
@@ -215,9 +311,39 @@ final class AppModel: ObservableObject {
             return
         }
         guard confirmLeavingEditor() else { return }
-        editorIsDirty = false
-        selectedItem = library.add(url: url, kind: .screenshot)
-        page = .library
+        show(library.add(url: url, kind: .screenshot))
+    }
+
+    static let imageTypes: [UTType] = [.png, .jpeg, .tiff, .heic]
+
+    private func isImage(_ url: URL) -> Bool {
+        guard url.isFileURL, let type = UTType(filenameExtension: url.pathExtension) else { return false }
+        return Self.imageTypes.contains { type.conforms(to: $0) }
+    }
+
+    /// Opens the first image dropped on the window.
+    func openDropped(_ urls: [URL]) -> Bool {
+        guard !busy, let url = urls.first(where: isImage) else { return false }
+        openImage(at: url)
+        return true
+    }
+
+    /// Opens a copied image file, or saves copied image data as a new screenshot.
+    func pasteImage(from pasteboard: NSPasteboard = .general) {
+        guard !busy, mainWindow?.attachedSheet == nil else { return }
+        showMainWindow()
+        if let url = (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first(where: isImage) {
+            openImage(at: url)
+            return
+        }
+        guard let image = NSImage(pasteboard: pasteboard), let tiff = image.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
+            errorMessage = String(localized: "There is no image on the clipboard. Copy one, then try again.")
+            return
+        }
+        guard confirmLeavingEditor() else { return }
+        do { show(try library.storeScreenshot(png)) }
+        catch { errorMessage = error.localizedDescription }
     }
 
     private func verifyCaptureAccess(for source: CaptureSource, directDisplay: Bool = false) -> Bool {
@@ -240,7 +366,7 @@ final class AppModel: ObservableObject {
         case .authorized:
             refreshMicrophones()
             guard activeMicrophone != nil else {
-                errorMessage = "No microphone is connected. Connect one, or turn off Microphone to record without it."
+                errorMessage = String(localized: "No microphone is connected. Connect one, or turn off Microphone to record without it.")
                 showMainWindow()
                 return false
             }
@@ -276,22 +402,128 @@ final class AppModel: ObservableObject {
 
     func open(_ item: CaptureItem) {
         guard item.exists else {
-            errorMessage = "This file was moved or deleted. You can remove its entry from the library."
+            errorMessage = String(localized: "This file was moved or deleted. You can remove its entry from the library.")
             return
         }
+        show(item)
+    }
+
+    private func show(_ item: CaptureItem) {
+        editorIsDirty = false
         selectedItem = item
         page = .library
     }
 
+    /// Opens a capture from outside the main window.
+    func openFromThumbnail(_ item: CaptureItem) {
+        guard confirmLeavingEditor() else { return }
+        notice = nil
+        open(item)
+        showMainWindow()
+    }
+
+    // MARK: Library actions
+
+    /// Copies a screenshot as it looks in the editor, including crops and redactions.
+    @discardableResult
+    func copyImage(_ item: CaptureItem) -> Bool {
+        do {
+            let data = try library.edits.pngData(for: item)
+            NSPasteboard.general.clearContents()
+            guard NSPasteboard.general.setData(data, forType: .png) else { throw AnnotationEditorError.clipboardFailed }
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func copy(_ items: [CaptureItem]) {
+        if items.count == 1, let item = items.first, item.kind == .screenshot {
+            if copyImage(item) { notice = String(localized: "Copied to clipboard") }
+            return
+        }
+        do {
+            let urls = try items.filter(\.exists).map { try library.edits.shareableURL(for: $0) as NSURL }
+            guard !urls.isEmpty else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.writeObjects(urls)
+            notice = String(localized: "Copied to clipboard")
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    /// Never falls back to the original: it may contain details the user redacted.
+    func dragProvider(for item: CaptureItem) -> NSItemProvider {
+        (try? library.edits.shareableURL(for: item)).flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider()
+    }
+
+    func moveToTrash(_ items: [CaptureItem]) {
+        do {
+            try library.moveToTrash(items)
+            notice = String(localized: "Moved to Trash")
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func rename(_ item: CaptureItem, to name: String) {
+        do {
+            let renamed = try library.rename(item, to: name)
+            if selectedItem?.id == item.id { selectedItem = renamed }
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func trim(_ item: CaptureItem, to range: CMTimeRange) async {
+        do {
+            let destination = try library.newDestination(for: .recording)
+            try await RecordingTrimmer.export(item.url, range: range, to: destination)
+            let trimmed = library.add(url: destination, kind: .recording)
+            if selectedItem?.id == item.id { selectedItem = trimmed }
+            notice = String(localized: "Trimmed copy saved. The original is unchanged.")
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func chooseFolder(for kind: CaptureKind) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = String(localized: "Choose")
+        panel.directoryURL = try? library.directory(for: kind)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard FileManager.default.isWritableFile(atPath: url.path) else {
+            errorMessage = String(localized: "Screenroom can't save to that folder. Choose another one.")
+            return
+        }
+        library.setFolder(url, for: kind)
+        refreshRecordingStorage()
+    }
+
     func didSaveEdit(_ url: URL) {
         library.add(url: url, kind: .screenshot)
-        notice = "Edited screenshot saved"
+        notice = String(localized: "Edited screenshot saved")
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var model: AppModel?
+    private(set) var launchedAtLogin = false
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        launchedAtLogin = event?.eventID == AEEventID(kAEOpenApplication)
+            && event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+        EditStore.removeTemporaryFiles()
+    }
+
+    /// The user asked for the window, so a login launch must no longer hide it.
+    func windowRequested() { launchedAtLogin = false }
+
+    /// Opening at login should leave only the menu bar icon.
+    func hideWindowIfLaunchedAtLogin(_ window: NSWindow) {
+        guard launchedAtLogin else { return }
+        launchedAtLogin = false
+        DispatchQueue.main.async { window.orderOut(nil) }
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -302,8 +534,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let model else { return .terminateNow }
-        if model.capture.state == .choosing {
-            model.capture.cancelSelection()
+        for service in [model.capture, model.screenshots] where service.state == .choosing {
+            service.cancelSelection()
             return .terminateCancel
         }
         guard model.busy else { return model.confirmLeavingEditor() ? .terminateNow : .terminateCancel }
@@ -312,12 +544,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // first button means now, so "Keep Screenroom Open" can never stop it.
         let offersStop = model.isRecording
         let alert = NSAlert()
-        alert.messageText = offersStop ? "Finish your recording first" : "A capture is in progress"
+        alert.messageText = offersStop ? String(localized: "Finish your recording first") : String(localized: "A capture is in progress")
         alert.informativeText = offersStop
-            ? "Stop the recording and let Screenroom save your video before quitting."
-            : "Finish or cancel the current capture before quitting Screenroom."
-        if offersStop { alert.addButton(withTitle: "Stop Recording") }
-        alert.addButton(withTitle: "Keep Screenroom Open")
+            ? String(localized: "Stop the recording and let Screenroom save your video before quitting.")
+            : String(localized: "Finish or cancel the current capture before quitting Screenroom.")
+        if offersStop { alert.addButton(withTitle: String(localized: "Stop Recording")) }
+        alert.addButton(withTitle: String(localized: "Keep Screenroom Open"))
         if alert.runModal() == .alertFirstButtonReturn && offersStop && model.isRecording {
             model.capture.stopRecording()
         }

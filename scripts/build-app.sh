@@ -63,6 +63,10 @@ fi
 cp "$ROOT/Resources/Info.plist" "$STAGED_APP/Contents/Info.plist"
 cp "$BUILD_DIR/assets/Screenroom.icns" "$STAGED_APP/Contents/Resources/Screenroom.icns"
 cp "$ROOT/LICENSE" "$STAGED_APP/Contents/Resources/LICENSE"
+for language in "$ROOT"/Resources/*.lproj; do
+    /usr/bin/plutil -lint -s "$language"/*.strings
+    cp -R "$language" "$STAGED_APP/Contents/Resources/"
+done
 printf 'APPL????' > "$STAGED_APP/Contents/PkgInfo"
 chmod 755 "$STAGED_APP/Contents/MacOS/Screenroom"
 /usr/bin/plutil -lint "$STAGED_APP/Contents/Info.plist"

@@ -4,7 +4,7 @@
 
 # Screenroom
 
-A free, open-source screen recorder and screenshot editor for macOS, released under the [MIT license](LICENSE). Capture your screen, include app audio when you want it, and annotate screenshots with drawing, arrows, shapes, and text.
+A free, open-source screen recorder and screenshot editor for macOS, released under the [MIT license](LICENSE). Capture your screen, include app audio when you want it, and annotate, crop, or redact screenshots.
 
 Built with **SwiftUI, AppKit, and ScreenCaptureKit**. No web runtime, third-party dependencies, audio drivers, accounts, or uploads.
 
@@ -23,9 +23,14 @@ Built with **SwiftUI, AppKit, and ScreenCaptureKit**. No web runtime, third-part
 - **Optional system audio:** include sound from the captured software.
 - **Optional microphone:** narrate with your Mac's built-in microphone, or pick another connected one. It is off by default.
 - **Recording indicator:** a floating timer with a Stop button stays on screen while you record and is left out of the video.
-- **Quick annotations:** freehand drawing, arrows, rectangles, ellipses, text, undo/redo, copy, and export.
-- **Native library:** find screenshots and replay recordings with macOS playback controls.
-- **Menu bar and shortcuts:** capture without keeping the main window open.
+- **Recording extras:** an optional 3, 5, or 10 second countdown, visible mouse clicks, and screenshots while you record.
+- **Quick annotations:** drawing, highlighter, arrows, lines, shapes, text, and numbered steps. Edits save as you work and stay editable.
+- **Redact and crop:** pixelate or cover private details, and crop without losing the original.
+- **Copy text:** pull the text out of a screenshot, recognized on your Mac.
+- **Floating thumbnail:** after a shortcut or menu bar capture, copy, annotate, or drag the result without leaving your app.
+- **Native library:** search, rename, select several, drag out, or move captures to the Trash. Trim recordings to a new file.
+- **Menu bar and shortcuts:** capture without keeping the main window open, with shortcuts you can change.
+- **Light and dark appearance**, in English and Arabic.
 
 ## Install
 
@@ -82,21 +87,42 @@ Ad-hoc signing is suitable for trying the app, but changed builds can invalidate
 | Take a screenshot | **⌘⇧6** |
 | Start recording; press again to stop and save | **⌘⇧7** |
 
+You can change both in **Settings → Global shortcuts**.
+
 Keep Screenroom running for global shortcuts. Closing the window leaves it in the menu bar; quitting the app disables them.
 
-**Your first screenshot:** open the webpage or app you want to capture, then press **⌘⇧6**. On a fresh installation, drag to select an area and release to capture it; press **Esc** to cancel. The image opens in Screenroom's editor. Add annotations, then use **Copy** or **Save PNG** to keep the edited version. If you previously chose Window or Screen, Screenroom remembers that choice; choose **Screenshot → Area** to restore area selection.
+**Your first screenshot:** open the webpage or app you want to capture, then press **⌘⇧6**. On a fresh installation, drag to select an area and release to capture it; press **Esc** to cancel. A thumbnail appears in the corner of the screen: click it to annotate, use its buttons, or drag it into another app. To open the editor right away instead, change **Settings → After a capture**. If you previously chose Window or Screen, Screenroom remembers that choice; choose **Screenshot → Area** to restore area selection.
 
 Recording defaults to the **entire display under your pointer**, with no selection dialog. To record a smaller target, select **Recording → Area** or **Window** first. Those modes ask you to select the target. Recording and screenshot source choices are remembered separately.
 
 Turn **System audio** on before recording to capture app sounds. It is off by default and your choice is remembered. The preview shows whether the saved file contains an audio track.
 
-For screenshots, capture or open an image, add your annotations, then copy or export the edited image. The original capture remains saved.
+### Edit a screenshot
+
+Open a capture from the library, or bring in any image with **Open image**, **⌘⇧V**, or by dropping it on the window. Edits are saved automatically and can be changed later. Use **Copy** (**⌘⇧C**) or **Save PNG** (**⌘S**) to get the finished image.
+
+| Tool | Key | Tool | Key |
+| --- | --- | --- | --- |
+| Select | V | Ellipse | O |
+| Pen | P | Text | T |
+| Highlighter | H | Numbered step | N |
+| Arrow | A | Redact | B |
+| Line | L | Crop | C |
+| Rectangle | R | | |
+
+You can also annotate without a pointer. Press **Return** to add the chosen annotation, **[** and **]** to select one, the arrow keys to move it, and **Option** with the arrow keys to resize it.
+
+**Sharing something private?** Use the **Solid** redaction style for passwords and account numbers; pixelated text can sometimes be guessed. Share the image with **Copy**, **Save PNG**, or by dragging it from Screenroom. The original file in your screenshots folder still shows everything, so don't send that one from Finder.
+
+### Trim a recording
+
+Open a recording and choose **Trim**. Screenroom saves the shorter version as a new file and keeps the original. The video is not re-encoded.
 
 ## Permissions, storage, and limitations
 
 - Grant access in **System Settings → Privacy & Security → Screen & System Audio Recording**. Reopen the installed app when macOS requests it. Use the same installed copy rather than switching between build folders.
 - A window recording follows that window’s content filter; protected media may not be capturable.
-- Video trimming and annotations on video are not included.
+- Annotations on video, webcam overlays, GIF export, and scrolling capture are not included.
 - macOS can stop recording under storage pressure. Screenroom warns below 5 GiB free and refuses to start below 1 GiB, but that minimum cannot prevent every system interruption.
 - Global shortcuts can conflict with other apps. Registration failures appear in Settings; another app can also intercept a shortcut. See [troubleshooting](docs/SETUP.md#troubleshooting).
 - In the 1.0.4 preview, manual checks with full-screen apps, Spaces, Stage Manager, and physical keyboard shortcuts remain incomplete.
@@ -109,8 +135,11 @@ For screenshots, capture or open an image, add your annotations, then copy or ex
 | Screenshots | `~/Pictures/Screenroom/` |
 | Recordings | `~/Movies/Screenroom/` |
 | Library index | `~/Library/Application Support/Screenroom/library.json` |
+| Screenshot edits | `~/Library/Application Support/Screenroom/Edits/` |
 
-Screenroom does not upload captures or include analytics. It asks for microphone access only if you turn on **Microphone** and start a recording. Removing an entry from the library does not delete the original media file.
+You can choose other folders for screenshots and recordings in **Settings → Saved on your Mac**. If a chosen folder is unavailable, such as on a disconnected drive, Screenroom uses the default one and tells you.
+
+Screenroom does not upload captures or include analytics. It asks for microphone access only if you turn on **Microphone** and start a recording. **Remove from Library** keeps the media file; **Move to Trash** moves it to the macOS Trash. Both delete the annotations you added in Screenroom.
 
 ## Develop and contribute
 

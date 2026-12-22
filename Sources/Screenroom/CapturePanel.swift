@@ -8,9 +8,9 @@ struct CapturePanel: View {
             VStack(alignment: .leading, spacing: 26) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("LESS FRICTION, MORE FOCUS").font(.system(size: 10, weight: .semibold)).tracking(2).foregroundStyle(ScreenroomStyle.accent)
+                        Text("LESS FRICTION, MORE FOCUS").font(.system(size: 10, weight: .semibold)).tracking(ScreenroomStyle.tracking(2)).foregroundStyle(ScreenroomStyle.accent)
                         Text("Make your point.")
-                            .font(.system(size: 37, weight: .medium, design: .rounded)).tracking(-1.3)
+                            .font(.system(size: 37, weight: .medium, design: .rounded)).tracking(ScreenroomStyle.tracking(-1.3))
                         Text("Capture the moment. Add a little clarity.\nGet back to what you were doing.")
                             .font(.system(size: 14)).foregroundStyle(.secondary).lineSpacing(5)
                     }
@@ -26,7 +26,7 @@ struct CapturePanel: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 270)
+                    .fixedSize()
 
                     VStack(alignment: .leading, spacing: 12) {
                         Text("What would you like to capture?").font(.system(size: 14, weight: .semibold))
@@ -36,7 +36,7 @@ struct CapturePanel: View {
                             }
                         }
                         if model.mode == .recording && model.source == .display {
-                            Text("Starts immediately on the display under your pointer. Press ⇧⌘7 again to stop.")
+                            Text("Starts immediately on the display under your pointer. Press \(model.shortcuts[.recording].displayLabel) again to stop.")
                                 .font(.system(size: 11)).foregroundStyle(.secondary)
                         }
                     }
@@ -83,10 +83,10 @@ struct CapturePanel: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
-                        Text(model.mode == .screenshot ? "⇧ ⌘ 6" : "⇧ ⌘ 7")
-                            .font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
+                        Text(verbatim: model.shortcuts[model.mode == .screenshot ? .screenshot : .recording].displayLabel)
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
                         Spacer()
-                        Text(model.mode == .screenshot ? "PNG · Original resolution" : "MP4 · Up to 4K · \(model.framesPerSecond) fps")
+                        (model.mode == .screenshot ? Text("PNG · Original resolution") : Text("MP4 · Up to 4K · \(model.framesPerSecond) fps"))
                             .font(.system(size: 10)).foregroundStyle(.secondary)
                     }
                     if model.mode == .recording, let warning = model.recordingStorage.warning {
@@ -96,8 +96,8 @@ struct CapturePanel: View {
                     }
                 }
                 .padding(24)
-                .background(.white, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(.black.opacity(0.055), lineWidth: 1))
+                .background(ScreenroomStyle.card, in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(ScreenroomStyle.hairline, lineWidth: 1))
                 .disabled(model.busy)
 
                 HStack(alignment: .top, spacing: 24) {
@@ -115,7 +115,7 @@ struct CapturePanel: View {
         .onAppear { model.refreshRecordingStorage(); model.refreshMicrophones() }
     }
 
-    private func audioRow(symbol: String, title: String, detail: String, isOn: Binding<Bool>, label: String,
+    private func audioRow(symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey, isOn: Binding<Bool>, label: LocalizedStringKey,
                           @ViewBuilder accessory: () -> some View = { EmptyView() }) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.system(size: 19)).frame(width: 28)
@@ -147,8 +147,8 @@ struct CapturePanel: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(selected ? ScreenroomStyle.accent.opacity(0.045) : .white, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? ScreenroomStyle.accent : .black.opacity(0.13), lineWidth: selected ? 1.5 : 1))
+            .background(selected ? ScreenroomStyle.accent.opacity(0.06) : ScreenroomStyle.card, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? ScreenroomStyle.accent : Color.primary.opacity(0.15), lineWidth: selected ? 1.5 : 1))
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
@@ -156,7 +156,7 @@ struct CapturePanel: View {
         .accessibilityLabel("\(source.title). \(source.detail)")
     }
 
-    private func footnote(_ symbol: String, title: String, detail: String) -> some View {
+    private func footnote(_ symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(.secondary)
             Text(title).font(.system(size: 11, weight: .semibold))
@@ -169,7 +169,7 @@ private struct CaptureIllustration: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 12)
-                .fill(Color(red: 0.88, green: 0.89, blue: 0.86))
+                .fill(ScreenroomStyle.preview)
                 .frame(width: 162, height: 104).rotationEffect(.degrees(-7)).offset(x: -9, y: -4)
             RoundedRectangle(cornerRadius: 10)
                 .fill(ScreenroomStyle.ink).frame(width: 158, height: 105)

@@ -136,7 +136,7 @@ If permission seems stuck:
 1. Open Screenroom. Under **Screenshot**, choose **Area** (the default on a fresh installation).
 2. Switch to the browser or other app you want to capture and leave the desired page visible.
 3. Press **⌘⇧6**, then drag to select the area. Press **Escape** to cancel the selection.
-4. The PNG is saved to `~/Pictures/Screenroom/` and opens in Screenroom for annotation. Export or copy the edited image to preserve any annotations; the original screenshot remains saved.
+4. The PNG is saved to `~/Pictures/Screenroom/` and a thumbnail appears; click it to annotate. Your edits are saved automatically. Copy or export the edited image to share it; the original screenshot remains saved.
 
 Screenroom must be running for its global shortcuts to work. Choose **Window** or **Screen** under **Screenshot** for other capture targets. Screenshot and recording targets are remembered separately.
 
@@ -153,7 +153,7 @@ Screenroom must be running for its global shortcuts to work. Choose **Window** o
 
 1. Check [Releases](https://github.com/SalehMuAm/Screenroom/releases) for a newer version and read its requirements and release notes.
 2. Download its ZIP and matching checksum, then verify them using the instructions for that version.
-3. Stop any active recording, wait for saving to finish, and export unsaved screenshot annotations. Choose **Screenroom → Quit Screenroom**; closing its window leaves it running in the menu bar.
+3. Stop any active recording, wait for saving to finish, and choose **Screenroom → Quit Screenroom**; closing its window leaves it running in the menu bar.
 4. Expand the new ZIP and replace `Screenroom.app` in the same Applications folder used for the previous version. Open that installed copy.
 5. Follow [Grant capture access](#grant-capture-access) again if macOS requests permission. Different ad-hoc builds can require fresh authorization.
 
@@ -167,7 +167,7 @@ If your checkout has no local changes, run the following from the repository fol
 git pull --ff-only
 ```
 
-Stop recording, export unsaved annotations, and quit Screenroom. Repeat the [build and install steps](#4-build-install-and-open) with the same signing identity and installation destination. Source updates follow the repository branch; to use a packaged release instead, follow the downloaded-app instructions above.
+Stop recording and quit Screenroom. Repeat the [build and install steps](#4-build-install-and-open) with the same signing identity and installation destination. Source updates follow the repository branch; to use a packaged release instead, follow the downloaded-app instructions above.
 
 ## Troubleshooting
 
@@ -177,8 +177,8 @@ Stop recording, export unsaved annotations, and quit Screenroom. Repeat the [bui
 | No microphone audio | Turn **Microphone** on before recording and check which microphone is selected. Enable Screenroom in **System Settings → Privacy & Security → Microphone**. |
 | Preview says “Includes audio,” but playback is silent | That label confirms an audio track exists, not that it contains sound. Check playback volume and verify the source was producing audio while recording. Protected media may not be capturable. |
 | Recording stops early | Read the saved recording's interruption message. Free disk space: Screenroom warns below 5 GiB and blocks starts below 1 GiB. macOS can interrupt recording under storage pressure even above that minimum. |
-| Shortcut does nothing | Keep Screenroom running, finish any open dialog, and check **Settings** for a shortcut conflict. Another app may already own **⌘⇧6** or **⌘⇧7**. Try the capture button or menu bar command to isolate the problem. |
-| Cannot quit or install an update | Stop the active recording and let saving finish. Export unsaved screenshot annotations, then choose **Screenroom → Quit Screenroom** or press **⌘Q**. |
+| Shortcut does nothing | Keep Screenroom running, finish any open dialog, and check **Settings** for a shortcut conflict. Another app may already own **⌘⇧6** or **⌘⇧7**; you can choose different shortcuts there. Try the capture button or menu bar command to isolate the problem. |
+| Cannot quit or install an update | Stop the active recording and let saving finish, then choose **Screenroom → Quit Screenroom** or press **⌘Q**. |
 | Compiler cannot find an API | Check that your selected macOS SDK is 15 or later and that the selected Swift compiler is from a compatible Xcode installation. |
 
 ## Saved files and uninstalling
@@ -188,7 +188,10 @@ Saved files stay on your Mac:
 - Screenshots: `~/Pictures/Screenroom/`
 - Recordings: `~/Movies/Screenroom/`
 - Library index: `~/Library/Application Support/Screenroom/library.json`
+- Screenshot edits: `~/Library/Application Support/Screenroom/Edits/`
 
-Annotations must be exported or copied to preserve the edited image. The original screenshot stays saved. Removing an entry from the library does not delete its media file.
+If you chose other folders in **Settings**, new captures are saved there instead.
+
+Annotations are kept separately, so the original screenshot stays unchanged unless you export over it. **Remove from Library** keeps the media file; **Move to Trash** moves it to the macOS Trash. Both delete the annotations.
 
 To uninstall, stop recording, save any edits, quit Screenroom, and move the installed app to the Trash. Your saved captures and library index remain in the folders above. If you also want to remove that data, back up any captures you want to keep before deleting `~/Pictures/Screenroom/`, `~/Movies/Screenroom/`, and `~/Library/Application Support/Screenroom/` in Finder. You can also disable Screenroom's capture access in **System Settings → Privacy & Security → Screen & System Audio Recording**.

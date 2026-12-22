@@ -21,7 +21,7 @@ struct RecordingStorage {
 
     var warning: String? {
         guard let availableBytes, availableBytes < Self.warningAvailableBytes else { return nil }
-        return "Low disk space: \(Self.format(availableBytes)) free. macOS may stop recording early. Free up space for longer recordings."
+        return String(localized: "Low disk space: \(Self.format(availableBytes)) free. macOS may stop recording early. Free up space for longer recordings.")
     }
 
     func validateForRecording() throws {
@@ -40,7 +40,7 @@ enum RecordingStorageError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .insufficientSpace(let availableBytes):
-            return "Not enough space to record. Only \(RecordingStorage.format(availableBytes)) is free on the recording disk. Keep at least \(RecordingStorage.format(RecordingStorage.minimumAvailableBytes)) free before recording."
+            return String(localized: "Not enough space to record. Only \(RecordingStorage.format(availableBytes)) is free on the recording disk. Keep at least \(RecordingStorage.format(RecordingStorage.minimumAvailableBytes)) free before recording.")
         }
     }
 }

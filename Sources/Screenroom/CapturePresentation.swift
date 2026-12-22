@@ -96,9 +96,10 @@ final class CapturePresentation {
         var errorDescription: String? {
             switch self {
             case .noPreviousApplication:
-                return "Switch to the app you want to capture, then press ⇧⌘6 for a screenshot or ⇧⌘7 to record."
+                return String(localized: "Switch to the app you want to capture, then use a Screenroom shortcut or the menu bar.")
             case .activationFailed(let name):
-                return "Could not return to \(name ?? "the app you were using"). Switch to it, then press ⇧⌘6 for a screenshot or ⇧⌘7 to record."
+                let app = name ?? String(localized: "the app you were using")
+                return String(localized: "Could not return to \(app). Switch to it, then use a Screenroom shortcut or the menu bar.")
             }
         }
     }

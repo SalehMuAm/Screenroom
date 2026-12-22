@@ -128,7 +128,7 @@ final class CaptureLibraryTests: XCTestCase {
 
         let reloaded = CaptureLibrary(rootDirectory: root)
         XCTAssertEqual(reloaded.items.map(\.title), ["c", "a"])
-        XCTAssertTrue(try XCTUnwrap(reloaded.persistenceError).contains("1 library entry"))
+        XCTAssertTrue(try XCTUnwrap(reloaded.persistenceError).contains("could not be read: 1."))
         XCTAssertEqual(try Data(contentsOf: index), original, "Loading must not rewrite the index")
 
         reloaded.add(url: root.appendingPathComponent("d.png"), kind: .screenshot)

@@ -14,13 +14,13 @@ private enum CaptureError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .busy: return "Finish the current capture before starting another."
-        case .noDisplay: return "That display is no longer available. Choose another display."
-        case .invalidSelection: return "Select a larger area to capture."
-        case .cannotSaveImage: return "The screenshot could not be saved."
-        case .fileExists: return "A recording already exists at this destination. Choose a different filename."
-        case .recordingTimedOut: return "macOS did not finish the recording in time. Any incomplete file has been kept in your capture folder."
-        case .recordingTooShort: return "The recording ended before a video could be saved. Try recording for a little longer."
+        case .busy: return String(localized: "Finish the current capture before starting another.")
+        case .noDisplay: return String(localized: "That display is no longer available. Choose another display.")
+        case .invalidSelection: return String(localized: "Select a larger area to capture.")
+        case .cannotSaveImage: return String(localized: "The screenshot could not be saved.")
+        case .fileExists: return String(localized: "A recording already exists at this destination. Choose a different filename.")
+        case .recordingTimedOut: return String(localized: "macOS did not finish the recording in time. Any incomplete file has been kept in your capture folder.")
+        case .recordingTooShort: return String(localized: "The recording ended before a video could be saved. Try recording for a little longer.")
         }
     }
 }
@@ -32,10 +32,17 @@ final class CaptureService: NSObject, ObservableObject {
     @Published private(set) var startedAt: Date?
     @Published private(set) var needsPermissionHelp = false
     @Published private(set) var recordsMicrophone = false
+    /// Seconds left before a recording starts; nil when no countdown is running.
+    @Published private(set) var countdownRemaining: Int?
     private(set) var isRecordingOperation = false
     private(set) var recordingDisplayID: CGDirectDisplayID?
     @Published var errorMessage: String?
     var onRecordingFinished: ((URL) -> Void)?
+    /// Called for a playable file left behind by a recording that failed.
+    var onRecordingRecovered: ((URL) -> Void)?
+    /// The service that shares the system picker with this one. Screenshots use their own
+    /// service so they can be taken while a recording runs.
+    weak var peer: CaptureService?
     var isBusy: Bool { state != .idle }
 
     private var stream: SCStream?
@@ -50,12 +57,17 @@ final class CaptureService: NSObject, ObservableObject {
     private var pickerContinuation: CheckedContinuation<SCContentFilter?, Error>?
     private var regionSelector: RegionSelector?
     private var pickerObserver: CapturePickerObserver?
-    private let permission = ScreenCapturePermission()
+    private let permission: ScreenCapturePermission
 
     private struct Selection {
         let filter: SCContentFilter
         var sourceRect: CGRect?
         var size: CGSize { sourceRect?.size ?? filter.contentRect.size }
+    }
+
+    init(permission: ScreenCapturePermission? = nil) {
+        self.permission = permission ?? ScreenCapturePermission()
+        super.init()
     }
 
     func ensurePermission(for source: CaptureSource, directDisplay: Bool = false) throws {
@@ -86,14 +98,14 @@ final class CaptureService: NSObject, ObservableObject {
         guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
             throw CaptureError.cannotSaveImage
         }
-        CGImageDestinationAddImage(destination, image, nil)
+        CGImageDestinationAddImage(destination, image, ImageResolution(scale: CGFloat(selection.filter.pointPixelScale)).properties)
         guard CGImageDestinationFinalize(destination) else { throw CaptureError.cannotSaveImage }
         return url
     }
 
     /// Pass a microphone's `AVCaptureDevice.uniqueID` to record it; nil keeps the microphone off.
     func startRecording(source: CaptureSource, capturesSystemAudio: Bool, microphoneID: String? = nil,
-                        framesPerSecond: Int, destination: URL,
+                        framesPerSecond: Int, showsClicks: Bool = false, countdown: Int = 0, destination: URL,
                         prepare: @escaping @MainActor () async throws -> Void = {}) {
         guard !isBusy else { return }
         // Resolve the display at invocation, before the pointer can move during startup.
@@ -123,6 +135,8 @@ final class CaptureService: NSObject, ObservableObject {
                 guard !FileManager.default.fileExists(atPath: destination.path) else { throw CaptureError.fileExists }
                 try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try RecordingStorage.inspect(folder: destination.deletingLastPathComponent()).validateForRecording()
+                try await runCountdown(from: countdown)
+                guard operationID == token else { return }
                 state = .starting
                 let config = configuration(for: selection, recording: true)
                 config.minimumFrameInterval = CMTime(value: 1, timescale: Int32(min(60, max(15, framesPerSecond))))
@@ -130,6 +144,9 @@ final class CaptureService: NSObject, ObservableObject {
                 config.excludesCurrentProcessAudio = true
                 config.captureMicrophone = microphoneID != nil
                 config.microphoneCaptureDeviceID = microphoneID
+                config.showMouseClicks = showsClicks
+                // macOS draws the click ring only in BGRA. The default format, 420v, is lighter.
+                if showsClicks { config.pixelFormat = kCVPixelFormatType_32BGRA }
                 config.sampleRate = 48_000
                 config.channelCount = 2
                 let outputConfig = SCRecordingOutputConfiguration()
@@ -169,13 +186,33 @@ final class CaptureService: NSObject, ObservableObject {
                 guard operationID == token else { return }
                 errorMessage = recordingFailureMessage(error)
                 let failedStream = stream
+                let failedURL = failedStream == nil ? nil : recordingURL
                 let shouldStop = streamLifecycle?.beginStop() ?? false
                 // Delegate callbacks can run while stopCapture suspends. Retire this operation
                 // first so a late cleanup can never reset a subsequent capture.
                 reset()
                 if shouldStop, let failedStream { try? await failedStream.stopCapture() }
+                await recover(failedURL)
             }
         }
+    }
+
+    /// Stays in the choosing state, so the shortcut and Cancel both end it.
+    private func runCountdown(from seconds: Int) async throws {
+        guard seconds > 0 else { return }
+        for remaining in stride(from: seconds, to: 0, by: -1) {
+            countdownRemaining = remaining
+            try await Task.sleep(for: .seconds(1))
+        }
+        countdownRemaining = nil
+    }
+
+    /// A failed recording can still leave a video behind. List it instead of making
+    /// the user look for it, but only if it plays.
+    private func recover(_ url: URL?) async {
+        guard let url, FileManager.default.fileExists(atPath: url.path),
+              (try? await AVURLAsset(url: url).load(.isPlayable)) == true else { return }
+        onRecordingRecovered?(url)
     }
 
     func stopRecording() {
@@ -275,7 +312,7 @@ final class CaptureService: NSObject, ObservableObject {
                 config.allowsChangingSelectedContent = false
                 if let bundleID = Bundle.main.bundleIdentifier { config.excludedBundleIDs = [bundleID] }
                 picker.defaultConfiguration = config
-                picker.maximumStreamCount = 1
+                picker.maximumStreamCount = 2
                 let observer = CapturePickerObserver { [weak self] result in
                     guard let self, operationID == token else { return }
                     finishPicker(with: result)
@@ -307,7 +344,8 @@ final class CaptureService: NSObject, ObservableObject {
         config.preservesAspectRatio = true
         config.showsCursor = true
         config.ignoreShadowsSingleWindow = true
-        config.shouldBeOpaque = true
+        // Video has no transparency. Screenshots keep a window's rounded corners clear.
+        config.shouldBeOpaque = recording
         config.capturesAudio = false
         config.captureMicrophone = false
         config.excludesCurrentProcessAudio = true
@@ -328,9 +366,11 @@ final class CaptureService: NSObject, ObservableObject {
             guard let self, operationID == token, state == .starting || state == .stopping else { return }
             errorMessage = CaptureError.recordingTimedOut.localizedDescription
             let oldStream = stream
+            let oldURL = recordingURL
             let shouldStop = streamLifecycle?.beginStop() ?? false
             reset()
             if shouldStop, let oldStream { try? await oldStream.stopCapture() }
+            await recover(oldURL)
         }
     }
 
@@ -344,12 +384,13 @@ final class CaptureService: NSObject, ObservableObject {
         streamLifecycle = nil
         recordingURL = nil
         startedAt = nil
+        countdownRemaining = nil
         isRecordingOperation = false
         recordsMicrophone = false
         recordingDisplayID = nil
         operationID = UUID()
         if let pickerObserver {
-            SCContentSharingPicker.shared.isActive = false
+            if peer?.pickerObserver == nil { SCContentSharingPicker.shared.isActive = false }
             SCContentSharingPicker.shared.remove(pickerObserver)
             self.pickerObserver = nil
         }
@@ -375,11 +416,11 @@ final class CaptureService: NSObject, ObservableObject {
         }
         let nsError = error as NSError
         if nsError.domain == SCStreamErrorDomain && nsError.code == SCStreamError.Code.systemStoppedStream.rawValue {
-            return "macOS stopped the recording. Low disk space can cause this. Free up storage before recording again; any completed portion of the video has been kept."
+            return String(localized: "macOS stopped the recording. Low disk space can cause this. Free up storage before recording again; any completed portion of the video has been kept.")
         }
         if nsError.domain == SCStreamErrorDomain && nsError.code == SCStreamError.Code.userDeclined.rawValue {
             needsPermissionHelp = true
-            return "macOS could not authorize this capture. Enable Screenroom in System Settings → Privacy & Security → Screen & System Audio Recording, then quit Screenroom and reopen it from Applications. If it is already enabled, quit and reopen Screenroom before trying again."
+            return String(localized: "macOS could not authorize this capture. Enable Screenroom in System Settings → Privacy & Security → Screen & System Audio Recording, then quit Screenroom and reopen it from Applications. If it is already enabled, quit and reopen Screenroom before trying again.")
         }
         return error.localizedDescription
     }
@@ -438,9 +479,11 @@ extension CaptureService: SCRecordingOutputDelegate {
             guard let self, recordingOutput === output else { return }
             errorMessage = recordingFailureMessage(error)
             let oldStream = stream
+            let oldURL = recordingURL
             let shouldStop = streamLifecycle?.beginStop() ?? false
             reset()
             if shouldStop, let oldStream { try? await oldStream.stopCapture() }
+            await recover(oldURL)
         }
     }
 }
@@ -454,12 +497,12 @@ extension CaptureService: SCStreamDelegate {
             guard stream === stoppedStream else {
                 guard state == .idle, recentlyFinishedStreamID == ObjectIdentifier(stoppedStream) else { return }
                 recentlyFinishedStreamID = nil
-                if !userStopped { errorMessage = "Recording stopped: \(friendlyMessage(error))" }
+                if !userStopped { errorMessage = String(localized: "Recording stopped: \(friendlyMessage(error))") }
                 return
             }
             streamLifecycle?.didStop()
             if !userStopped {
-                errorMessage = "Recording stopped: \(friendlyMessage(error))"
+                errorMessage = String(localized: "Recording stopped: \(friendlyMessage(error))")
             }
             state = .stopping
             // Keep output alive until the system has finalized it, including Control Center stops.
@@ -593,8 +636,8 @@ private final class RegionSelectionView: NSView {
             outline.lineWidth = 1
             outline.stroke()
         }
-        let message = selectedRect.map { "\(Int($0.width)) × \(Int($0.height))  ·  Release to capture" }
-            ?? "Drag to select an area  ·  Esc to cancel"
+        let message = selectedRect.map { String(localized: "\(pixelSizeText(Int($0.width), Int($0.height)))  ·  Release to capture") }
+            ?? String(localized: "Drag to select an area  ·  Esc to cancel")
         let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor.white]
         let size = (message as NSString).size(withAttributes: attributes)
         let labelRect = NSRect(x: (bounds.width - size.width) / 2, y: bounds.height - 90, width: size.width, height: size.height)
