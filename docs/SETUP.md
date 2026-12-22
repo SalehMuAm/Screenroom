@@ -6,23 +6,23 @@ Xcode is not needed to run a downloaded app. A source build uses your Mac's arch
 
 ## Install the preview download
 
-The **1.0.4 preview is for Apple silicon (arm64), macOS 15 or later**. It is ad-hoc signed and **not notarized**. It does not yet provide the normal installation experience of a Developer ID signed, notarized Mac app. Intel users should build from source; no Intel prebuilt app is provided.
+The **1.1.0 preview is for Apple silicon (arm64), macOS 15 or later**. It is ad-hoc signed and **not notarized**. It does not yet provide the normal installation experience of a Developer ID signed, notarized Mac app. Intel users should build from source; no Intel prebuilt app is provided.
 
-1. Download the [Screenroom 1.0.4 ZIP](https://github.com/SalehMuAm/Screenroom/releases/download/v1.0.4/Screenroom-1.0.4-macos-arm64.zip) and its [SHA-256 checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.0.4/Screenroom-1.0.4-macos-arm64.zip.sha256). The [release notes](https://github.com/SalehMuAm/Screenroom/releases/tag/v1.0.4) describe this preview's changes and limitations.
+1. Download the [Screenroom 1.1.0 ZIP](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip) and its [SHA-256 checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip.sha256). The [release notes](https://github.com/SalehMuAm/Screenroom/releases/tag/v1.1.0) describe this preview's changes and limitations.
 2. Save both files in **Downloads**, keeping their original names. Open Terminal and verify the ZIP against the published checksum:
 
    ```sh
    cd "$HOME/Downloads"
-   shasum -a 256 -c Screenroom-1.0.4-macos-arm64.zip.sha256
+   shasum -a 256 -c Screenroom-1.1.0-macos-arm64.zip.sha256
    ```
 
-3. Check that verification reports `Screenroom-1.0.4-macos-arm64.zip: OK`. If it fails, do not install that download; download both files again. Expand the ZIP, quit any running Screenroom, and move `Screenroom.app` into **Applications** before opening it.
+3. Check that verification reports `Screenroom-1.1.0-macos-arm64.zip: OK`. If it fails, do not install that download; download both files again. Expand the ZIP, quit any running Screenroom, and move `Screenroom.app` into **Applications** before opening it.
 4. macOS may block the first launch because this preview is not notarized. If you trust this source and verified the download, use the app-specific **Open Anyway** option in **System Settings → Privacy & Security** when available, following [Apple's instructions](https://support.apple.com/en-us/102445). Do not disable Gatekeeper globally. If this route is unavailable, build from source below instead.
 5. Follow [Grant capture access](#grant-capture-access), then try your [first screenshot](#first-screenshot) or [first recording](#first-recording). Updating to a different ad-hoc build may require capture permission again.
 
 The checksum checks the downloaded file against the release; it does not substitute for Apple's notarization. For ongoing source development, a stable local Apple Development certificate is recommended.
 
-Manual checks with full-screen apps, Spaces, Stage Manager, and physical keyboard shortcuts remain incomplete for this preview. Try a short capture in your intended setup before an important session.
+Manual checks with full-screen apps, Spaces, and Stage Manager remain incomplete for this preview. Try a short capture in your intended setup before an important session.
 
 ## Build from source
 

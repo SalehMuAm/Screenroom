@@ -10,7 +10,7 @@ Built with **SwiftUI, AppKit, and ScreenCaptureKit**. No web runtime, third-part
 
 [![macOS CI](https://github.com/SalehMuAm/Screenroom/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SalehMuAm/Screenroom/actions/workflows/ci.yml)
 
-**[Download v1.0.4 for Apple silicon](https://github.com/SalehMuAm/Screenroom/releases/download/v1.0.4/Screenroom-1.0.4-macos-arm64.zip)** · [Checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.0.4/Screenroom-1.0.4-macos-arm64.zip.sha256) · [Release notes](https://github.com/SalehMuAm/Screenroom/releases/tag/v1.0.4)
+**[Download v1.1.0 for Apple silicon](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip)** · [Checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip.sha256) · [Release notes](https://github.com/SalehMuAm/Screenroom/releases/tag/v1.1.0)
 
 [Installation](#install) · [Usage](#use-screenroom) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
@@ -38,12 +38,12 @@ Built with **SwiftUI, AppKit, and ScreenCaptureKit**. No web runtime, third-part
 
 Requires **macOS 15 or later** and **Apple silicon (M1 or later)**. You do not need Xcode, a developer account, or an audio driver to run the download. There is no prebuilt Intel or universal app.
 
-1. Download the [app ZIP](https://github.com/SalehMuAm/Screenroom/releases/download/v1.0.4/Screenroom-1.0.4-macos-arm64.zip) and [SHA-256 checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.0.4/Screenroom-1.0.4-macos-arm64.zip.sha256) into the same folder.
+1. Download the [app ZIP](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip) and [SHA-256 checksum](https://github.com/SalehMuAm/Screenroom/releases/download/v1.1.0/Screenroom-1.1.0-macos-arm64.zip.sha256) into the same folder.
 2. In Terminal, open that folder and verify the download. For the usual Downloads folder:
 
    ```sh
    cd ~/Downloads
-   shasum -a 256 -c Screenroom-1.0.4-macos-arm64.zip.sha256
+   shasum -a 256 -c Screenroom-1.1.0-macos-arm64.zip.sha256
    ```
 
    Continue only when the result says `OK`.
@@ -125,7 +125,7 @@ Open a recording and choose **Trim**. Screenroom saves the shorter version as a 
 - Annotations on video, webcam overlays, GIF export, and scrolling capture are not included.
 - macOS can stop recording under storage pressure. Screenroom warns below 5 GiB free and refuses to start below 1 GiB, but that minimum cannot prevent every system interruption.
 - Global shortcuts can conflict with other apps. Registration failures appear in Settings; another app can also intercept a shortcut. See [troubleshooting](docs/SETUP.md#troubleshooting).
-- In the 1.0.4 preview, manual checks with full-screen apps, Spaces, Stage Manager, and physical keyboard shortcuts remain incomplete.
+- In the 1.1.0 preview, manual checks with full-screen apps, Spaces, and Stage Manager remain incomplete.
 - This is an early preview. Test a short recording before relying on it for an important session.
 
 ## Your files stay on your Mac

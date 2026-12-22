@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-23
 
 - Save annotations automatically and keep them editable. Leaving the editor no longer risks losing them.
 - Resize, recolor, and restyle annotations after drawing them, and double-click text to edit it.
@@ -34,6 +34,10 @@
 - Keep the rest of the library when one entry cannot be read.
 - Capture from the main window even if the previously used app has quit or is hidden.
 - Ask about unsaved annotations only once, after permissions and disk space are checked.
+
+### Preview limitations
+
+The downloadable app requires macOS 15 or later and is Apple-silicon-only, ad-hoc signed, and not notarized. Manual checks with full-screen apps, Spaces, and Stage Manager remain incomplete. Opening at login has been switched on and off but not checked through a real login. A window captured while it is resizing can have empty space around it. Intel source builds are not runtime-verified.
 
 ## 1.0.4 — 2026-10-14
 
