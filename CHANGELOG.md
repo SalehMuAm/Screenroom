@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+- Save annotations automatically and keep them editable. Leaving the editor no longer risks losing them.
+- Resize, recolor, and restyle annotations after drawing them, and double-click text to edit it.
+- Add a highlighter, straight lines, numbered steps, redaction (pixelated or solid), and crop.
+- Add zoom, ⌘S to save, single-letter tool keys, and full keyboard control of the canvas.
+- Copy the text in a screenshot, recognized on the Mac.
+- Open an image from the clipboard or by dropping it on the window.
+- Show a floating thumbnail after captures from a shortcut or the menu bar. Optionally copy every screenshot.
+- Trim recordings to a new file without re-encoding.
+- Add a countdown, visible mouse clicks, a menu bar timer, and screenshots during a recording.
+- Change the global shortcuts, choose save folders, and open Screenroom at login.
+- Rename, select several, drag out, and move captures to the Trash. The library shows size and length.
+- Follow the system's dark appearance.
+- Add Arabic, including right-to-left layout.
+- Save screenshots at the display's true resolution, so they paste at the right size.
+- Keep window corners transparent in window screenshots.
+- Keep the original color space when exporting annotated screenshots.
+- Return focus to the app being captured after pressing Escape.
+- Add a recording to the library when macOS ends it early but the file is usable.
+- Show a floating recording indicator with a timer and Stop button while the main window is hidden. It is left out of the video.
+- Keep the menu bar icon red while recording.
+- Open the main window when asked, even if Screenroom started in the background without one.
+- Add an optional microphone for recordings. It is off by default and uses the Mac's built-in microphone unless another is chosen.
+- Keep Screenroom's own windows out of full-display and area captures when the main window is hidden.
+- Keep the original image in the editor after saving over it, so removed annotations do not return in later exports.
+- Wrap or shrink text that is too wide for a small screenshot instead of cutting it off.
+- Select annotations that sit inside a rectangle or ellipse.
+- Record the display under the pointer when the pointer is at the top edge of the screen.
+- Explain when a recording is stopped before any video could be saved.
+- Never stop a recording when "Keep Screenroom Open" is chosen.
+- Keep the rest of the library when one entry cannot be read.
+- Capture from the main window even if the previously used app has quit or is hidden.
+- Ask about unsaved annotations only once, after permissions and disk space are checked.
+
 ## 1.0.4 — 2026-10-14
 
 - Keep capture selection over the active app and return focus before screenshots and recordings started from Screenroom.

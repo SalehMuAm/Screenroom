@@ -63,14 +63,20 @@ fi
 cp "$ROOT/Resources/Info.plist" "$STAGED_APP/Contents/Info.plist"
 cp "$BUILD_DIR/assets/Screenroom.icns" "$STAGED_APP/Contents/Resources/Screenroom.icns"
 cp "$ROOT/LICENSE" "$STAGED_APP/Contents/Resources/LICENSE"
+for language in "$ROOT"/Resources/*.lproj; do
+    /usr/bin/plutil -lint -s "$language"/*.strings
+    cp -R "$language" "$STAGED_APP/Contents/Resources/"
+done
 printf 'APPL????' > "$STAGED_APP/Contents/PkgInfo"
 chmod 755 "$STAGED_APP/Contents/MacOS/Screenroom"
 /usr/bin/plutil -lint "$STAGED_APP/Contents/Info.plist"
 
+# The hardened runtime blocks the microphone without this entitlement.
+ENTITLEMENTS="$ROOT/Resources/Screenroom.entitlements"
 if [[ "$SIGNING_IDENTITY" == "-" ]]; then
-    /usr/bin/codesign --force --sign - --timestamp=none "$STAGED_APP"
+    /usr/bin/codesign --force --sign - --timestamp=none --entitlements "$ENTITLEMENTS" "$STAGED_APP"
 else
-    /usr/bin/codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$STAGED_APP"
+    /usr/bin/codesign --force --options runtime --timestamp --entitlements "$ENTITLEMENTS" --sign "$SIGNING_IDENTITY" "$STAGED_APP"
 fi
 /usr/bin/codesign --verify --strict "$STAGED_APP"
 

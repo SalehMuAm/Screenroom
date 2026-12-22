@@ -1,0 +1,353 @@
+/* Arabic. Keys are the English text in the source.
+   Check with scripts/tests/localization.sh after changing user-facing text. */
+
+/* AnnotationCanvas */
+"Screenshot annotation canvas" = "لوحة الرسم على اللقطة";
+"Press Return to add the chosen annotation. Use the bracket keys to select one, arrow keys to move it, and Option with arrow keys to resize it." = "مفتاح الإدخال يضيف العلامة المختارة. اختر علامة بمفتاحي القوسين، وحرّكها بالأسهم، وغيّر حجمها بالأسهم مع Option.";
+"Annotations: %lld" = "العلامات: %lld";
+"Selected: %@" = "المحدد: %@";
+"Add Text" = "إضافة نص";
+"Enter the text to place on your screenshot." = "اكتب النص الذي تريده على اللقطة.";
+"Edit Text" = "تعديل النص";
+"Change the text of this annotation." = "عدّل نص هذه العلامة.";
+"Move Annotation" = "تحريك العلامة";
+"Resize Annotation" = "تغيير حجم العلامة";
+"Cancel" = "إلغاء";
+"Your text" = "نصك";
+
+/* AnnotationEditor */
+"Crop" = "قص";
+"Add %@" = "إضافة %@";
+"Delete Annotation" = "حذف العلامة";
+"Change Style" = "تغيير النمط";
+"Copied to clipboard" = "نُسخت إلى الحافظة";
+"Reading text…" = "نقرأ النص…";
+"Text copied to clipboard" = "نُسخ النص إلى الحافظة";
+"No text found" = "لا نص في اللقطة";
+"%@ Edited" = "%@ معدّلة";
+"Save Edited Screenshot" = "حفظ اللقطة المعدّلة";
+"Saved %@" = "حُفظ %@";
+"Remove All Annotations?" = "إزالة كل العلامات؟";
+"Screenshot Editor" = "محرر اللقطات";
+"Unable to Open Screenshot" = "تعذّر فتح اللقطة";
+"Remove All" = "إزالة الكل";
+"Clear Annotations" = "إزالة العلامات";
+"The original screenshot stays intact. You can undo this change." = "تبقى اللقطة الأصلية كما هي، ولك أن تتراجع.";
+"OK" = "حسنًا";
+"Edits aren't being saved. Save a PNG to keep them." = "تعذّر حفظ تعديلاتك. احفظها بصيغة PNG حتى لا تضيع.";
+"Zoom out (⌘−)" = "تصغير (⁦⌘−⁩)";
+"Zoom out" = "تصغير";
+"Fit in window (⌘0)" = "ملاءمة النافذة (⁦⌘0⁩)";
+"Zoom in (⌘+)" = "تكبير (⁦⌘+⁩)";
+"Zoom in" = "تكبير";
+"Fit" = "ملاءمة";
+"Undo (⌘Z)" = "تراجع (⁦⌘Z⁩)";
+"Undo" = "تراجع";
+"Redo (⇧⌘Z)" = "إعادة (⁦⇧⌘Z⁩)";
+"Redo" = "إعادة";
+"Remove all annotations" = "إزالة كل العلامات";
+"Copy the text in this screenshot" = "نسخ النص المكتوب في اللقطة";
+"Copy text from screenshot" = "نسخ النص من اللقطة";
+"Copy the edited image (⇧⌘C)" = "نسخ الصورة المعدّلة (⁦⇧⌘C⁩)";
+"Save the edited image (⌘S)" = "حفظ الصورة المعدّلة (⁦⌘S⁩)";
+"%@ (%@)" = "%@ (%@)";
+"Copy" = "نسخ";
+"Save PNG" = "حفظ PNG";
+"Done" = "تم";
+"Reset Crop" = "إلغاء القص";
+"Text to place" = "النص المراد";
+"Annotation text" = "نص العلامة";
+"Size" = "الحجم";
+"Style" = "النمط";
+"Stroke" = "السُّمك";
+"%@ ink" = "لون %@";
+"Small" = "صغير";
+"Medium" = "متوسط";
+"Large" = "كبير";
+"Extra Large" = "كبير جدًا";
+"Fitted" = "ملائم";
+"Pixelate" = "مربعات";
+"Solid" = "لون مصمت";
+"Fine" = "رفيع";
+"Regular" = "عادي";
+"Bold" = "عريض";
+"Heavy" = "عريض جدًا";
+
+/* AnnotationModel */
+"Select" = "تحديد";
+"Pen" = "قلم";
+"Highlighter" = "قلم تمييز";
+"Arrow" = "سهم";
+"Line" = "خط";
+"Rectangle" = "مستطيل";
+"Ellipse" = "شكل بيضوي";
+"Text" = "نص";
+"Numbered step" = "خطوة مرقّمة";
+"Redact" = "إخفاء";
+"Click an annotation to move, resize, or restyle it. Double-click text to edit it." = "حدد علامة لتحركها أو تغيّر حجمها أو نمطها. ولتعديل النص انقره مرتين.";
+"Drag to draw." = "اسحب لترسم.";
+"Drag over anything you want to stand out." = "اسحب فوق ما تريد إبرازه.";
+"Drag toward the point you want to highlight." = "اسحب نحو ما تريد الإشارة إليه.";
+"Drag to draw a line. Hold Shift to snap its angle." = "اسحب لترسم خطًا. اضغط Shift لضبط زاويته.";
+"Drag to draw a rectangle. Hold Shift for a square." = "اسحب لترسم مستطيلًا. اضغط Shift ليصير مربعًا.";
+"Drag to draw an ellipse. Hold Shift for a circle." = "اسحب لترسم شكلًا بيضويًا. اضغط Shift ليصير دائرة.";
+"Type your text, then click the image to place it." = "اكتب النص، ثم انقر موضعه في الصورة.";
+"Click to place the next number." = "انقر لتضع الرقم التالي.";
+"Drag over private details. Use Solid for passwords and account numbers." = "اسحب فوق ما تريد ستره. واختر اللون المصمت لكلمات المرور وأرقام الحسابات.";
+"Drag to choose what to keep. You can change it again at any time." = "اسحب لتحدد ما تبقيه، ولك أن تغيّره متى شئت.";
+"Coral" = "مرجاني";
+"Amber" = "كهرماني";
+"Green" = "أخضر";
+"Blue" = "أزرق";
+"Violet" = "بنفسجي";
+"White" = "أبيض";
+"Charcoal" = "فحمي";
+"This image could not be opened. Try taking another screenshot." = "تعذّر فتح الصورة. التقط غيرها.";
+"The edited image could not be created. Try again with a smaller image." = "تعذّر إنشاء الصورة المعدّلة. جرّب صورة أصغر.";
+"The image could not be copied to the clipboard." = "تعذّر نسخ الصورة إلى الحافظة.";
+
+/* AppModel */
+"Recording ended early · video saved" = "توقف التسجيل قبل أوانه · المقطع محفوظ";
+"Recording saved to library" = "التسجيل في مكتبتك";
+"Screenroom does not have microphone access. Enable it in System Settings → Privacy & Security → Microphone, or turn off Microphone to record without it." = "لم يُؤذن لـ Screenroom باستخدام الميكروفون. فعّله من إعدادات النظام ← الخصوصية والأمن ← الميكروفون، أو أوقف الميكروفون وسجّل من دونه.";
+"Leave your unsaved annotations?" = "أتغادر قبل حفظ علاماتك؟";
+"Your original screenshot is saved. Export the edited image before leaving to keep your annotations." = "لقطتك الأصلية محفوظة. صدّر الصورة المعدّلة قبل المغادرة حتى لا تضيع علاماتك.";
+"Keep Editing" = "متابعة التعديل";
+"Discard Annotations" = "تجاهل العلامات";
+"Screenshot saved and copied" = "حُفظت اللقطة ونُسخت";
+"Screenshot saved · ready to annotate" = "حُفظت اللقطة · جاهزة لعلاماتك";
+"No microphone is connected. Connect one, or turn off Microphone to record without it." = "لا ميكروفون متصل. صِل واحدًا، أو أوقف الميكروفون وسجّل من دونه.";
+"Open an image to annotate" = "فتح صورة للرسم عليها";
+"There is no image on the clipboard. Copy one, then try again." = "لا صورة في الحافظة. انسخ صورة ثم حاول مرة أخرى.";
+"This file was moved or deleted. You can remove its entry from the library." = "نُقل هذا الملف أو حُذف. أزله من المكتبة إن شئت.";
+"Moved to Trash" = "نُقل إلى سلة المهملات";
+"Trimmed copy saved. The original is unchanged." = "حُفظت النسخة المقصوصة، والأصل كما هو.";
+"Choose" = "اختيار";
+"Screenroom can't save to that folder. Choose another one." = "تعذّر الحفظ في هذا المجلد. اختر غيره.";
+"Edited screenshot saved" = "حُفظت اللقطة المعدّلة";
+"Finish your recording first" = "أنهِ التسجيل أولًا";
+"A capture is in progress" = "الالتقاط جارٍ";
+"Stop the recording and let Screenroom save your video before quitting." = "أوقف التسجيل حتى يُحفظ المقطع، ثم أغلق Screenroom.";
+"Finish or cancel the current capture before quitting Screenroom." = "أنهِ الالتقاط أو ألغه، ثم أغلق Screenroom.";
+"Stop Recording" = "إيقاف التسجيل";
+"Keep Screenroom Open" = "إبقاء Screenroom مفتوحًا";
+
+/* CaptureLibrary */
+"Area" = "منطقة";
+"Window" = "نافذة";
+"Screen" = "الشاشة";
+"Drag to select exactly what you need." = "اسحب لتحدد ما تريد.";
+"Choose a single app window." = "اختر نافذة واحدة.";
+"Capture an entire display." = "التقط الشاشة كلها.";
+"Screenshot" = "لقطة شاشة";
+"Recording" = "تسجيل";
+"“%@” already exists in this folder. Choose a different name." = "في هذا المجلد ملف اسمه «%@». اختر اسمًا آخر.";
+"Library entries that could not be read: %lld. They will not be shown. No files were deleted. Look for them in Pictures/Screenroom and Movies/Screenroom." = "عناصر تعذّرت قراءتها ولن تظهر في المكتبة: %lld. لم يُحذف أي ملف، وتجدها في Pictures/Screenroom وMovies/Screenroom.";
+"The capture library could not be loaded. Your original files are still in Pictures/Screenroom and Movies/Screenroom. %@" = "تعذّر فتح المكتبة. ملفاتك الأصلية باقية في Pictures/Screenroom وMovies/Screenroom. %@";
+"“%@” isn't available. This capture is saved in the default folder instead. You can choose another folder in Settings." = "المجلد «%@» غير متاح، فحُفظت اللقطة في المجلد الأصلي. اختر مجلدًا آخر من الإعدادات.";
+"The previous library index could not be fully read. A backup was saved at %@. Your media files were not deleted." = "تعذّرت قراءة فهرس المكتبة السابق كاملًا، فحفظنا منه نسخة في %@. لم يُحذف أي من ملفاتك.";
+"Your capture is saved, but the unreadable library index at %@ could not be backed up. It has been left unchanged. %@" = "لقطتك محفوظة. تعذّر نسخ فهرس المكتبة التالف في %@، فتركناه كما هو. %@";
+"Your capture is saved, but the library index could not be updated.%@ %@" = "لقطتك محفوظة، وتعذّر تحديث فهرس المكتبة.%@ %@";
+"The previous library index is backed up at %@." = "تجد نسخة من الفهرس السابق في %@.";
+
+/* CapturePanel */
+"LESS FRICTION, MORE FOCUS" = "عناء أقل وتركيز أكثر";
+"Make your point." = "أوضِح مرادك.";
+"Capture the moment. Add a little clarity.\nGet back to what you were doing." = "التقط ما أمامك، وزده وضوحًا،\nثم عد إلى عملك.";
+"Capture type" = "نوع الالتقاط";
+"What would you like to capture?" = "ماذا تلتقط؟";
+"Starts immediately on the display under your pointer. Press %@ again to stop." = "يبدأ حالًا على الشاشة التي فيها المؤشر. اضغط %@ مرة أخرى لإيقافه.";
+"%@. %@" = "%@. %@";
+"System audio is on" = "صوت النظام مفعّل";
+"System audio is off" = "صوت النظام متوقف";
+"App sounds will be recorded." = "تُسجَّل أصوات التطبيقات.";
+"App sounds won't be recorded." = "لا تُسجَّل أصوات التطبيقات.";
+"Include system audio in recording" = "تسجيل صوت النظام";
+"Microphone is on" = "الميكروفون مفعّل";
+"Microphone is off" = "الميكروفون متوقف";
+"Your voice will be recorded." = "يُسجَّل صوتك.";
+"Turn on to record your voice." = "فعّله لتسجيل صوتك.";
+"Include microphone in recording" = "تسجيل الميكروفون";
+"Straight into the editor" = "إلى المحرر رأسًا";
+"Draw, add arrows and shapes, then copy or export." = "ارسم وأضف الأسهم والأشكال، ثم انسخ أو صدّر.";
+"PNG · Original resolution" = "PNG · بالدقة الأصلية";
+"MP4 · Up to 4K · %lld fps" = "MP4 · حتى 4K · %lld إطارًا في الثانية";
+"Take screenshot" = "التقاط الشاشة";
+"Start recording" = "بدء التسجيل";
+"Ready when you are" = "جاهز متى شئت";
+"Capture from the menu bar\nor with a keyboard shortcut." = "التقط من شريط القوائم\nأو باختصار من لوحة المفاتيح.";
+"A quicker way to explain" = "شرح أسرع";
+"A clean set of tools.\nJust the edits you need." = "أدوات قليلة واضحة،\nفيها ما تحتاج إليه.";
+"Stays on your Mac" = "لا تغادر جهازك";
+"No account. No uploads.\nYour files, in your folders." = "بلا حساب ولا رفع.\nملفاتك في مجلداتك.";
+
+/* CapturePresentation */
+"Switch to the app you want to capture, then use a Screenroom shortcut or the menu bar." = "انتقل إلى التطبيق المراد، ثم التقط باختصار Screenroom أو من شريط القوائم.";
+"Could not return to %@. Switch to it, then use a Screenroom shortcut or the menu bar." = "تعذّرت العودة إلى %@. انتقل إليه، ثم التقط باختصار Screenroom أو من شريط القوائم.";
+"the app you were using" = "التطبيق السابق";
+
+/* CaptureService */
+"Finish the current capture before starting another." = "أنهِ الالتقاط الجاري قبل أن تبدأ غيره.";
+"That display is no longer available. Choose another display." = "لم تعد هذه الشاشة متصلة. اختر غيرها.";
+"Select a larger area to capture." = "حدد منطقة أكبر.";
+"The screenshot could not be saved." = "تعذّر حفظ اللقطة.";
+"A recording already exists at this destination. Choose a different filename." = "في هذا الموضع تسجيل بالاسم نفسه. اختر اسمًا آخر.";
+"macOS did not finish the recording in time. Any incomplete file has been kept in your capture folder." = "لم يُنهِ macOS التسجيل في الوقت المنتظر. إن بقي ملف غير مكتمل فهو في مجلد التسجيلات.";
+"The recording ended before a video could be saved. Try recording for a little longer." = "انتهى التسجيل قبل أن يُحفظ شيء منه. سجّل مدة أطول قليلًا.";
+"macOS stopped the recording. Low disk space can cause this. Free up storage before recording again; any completed portion of the video has been kept." = "أوقف macOS التسجيل، وقد يكون السبب ضيق المساحة. أفرغ مساحة قبل أن تسجّل مرة أخرى. ما اكتمل من المقطع محفوظ.";
+"macOS could not authorize this capture. Enable Screenroom in System Settings → Privacy & Security → Screen & System Audio Recording, then quit Screenroom and reopen it from Applications. If it is already enabled, quit and reopen Screenroom before trying again." = "لم يأذن macOS بالالتقاط. فعّل Screenroom من إعدادات النظام ← الخصوصية والأمن ← تسجيل الشاشة وصوت النظام، ثم أغلقه وافتحه من مجلد التطبيقات. وإن كان مفعّلًا فأغلقه وأعد فتحه.";
+"Recording stopped: %@" = "توقف التسجيل: %@";
+"%@  ·  Release to capture" = "%@  ·  أفلت للالتقاط";
+"Drag to select an area  ·  Esc to cancel" = "اسحب لتحدد المنطقة  ·  Esc للإلغاء";
+
+/* CaptureThumbnail */
+"Screenroom capture" = "لقطة Screenroom";
+"Click to annotate, or drag into another app" = "انقر للرسم عليها، أو اسحبها إلى تطبيق آخر";
+"Click to play, or drag into another app" = "انقر للتشغيل، أو اسحبه إلى تطبيق آخر";
+"Open %@: %@" = "فتح %@: %@";
+"Annotate" = "رسم";
+"Open" = "فتح";
+"Show in Finder" = "إظهار في Finder";
+"Move to Trash" = "نقل إلى سلة المهملات";
+"Close" = "إغلاق";
+
+/* LibraryView */
+"Rename Capture" = "تغيير الاسم";
+"Open capture folders" = "فتح مجلدات اللقطات";
+"A place for your captures." = "هنا تجد لقطاتك.";
+"Open a screenshot to annotate, or replay a recording." = "ارسم على لقطة، أو أعد مشاهدة تسجيل.";
+"Screenshots" = "لقطات الشاشة";
+"Recordings" = "التسجيلات";
+"Filter captures" = "تصفية اللقطات";
+"Search captures" = "ابحث في اللقطات";
+"Choose several captures. You can also Command-click them." = "حدد عدة لقطات، أو انقرها مع ضغط Command.";
+"All" = "الكل";
+"Name" = "الاسم";
+"Rename" = "تغيير الاسم";
+"Move this capture to the Trash?" = "نقل اللقطة إلى سلة المهملات؟";
+"Move selected captures to the Trash? (%lld)" = "نقل اللقطات المحددة إلى سلة المهملات؟ (%lld)";
+"Remove this capture from the library?" = "إزالة اللقطة من المكتبة؟";
+"Remove selected captures from the library? (%lld)" = "إزالة اللقطات المحددة من المكتبة؟ (%lld)";
+"Remove" = "إزالة";
+"Annotations and crops you added in Screenroom will be deleted and can't be restored." = "تُحذف العلامات والقص نهائيًا، ولا سبيل إلى استعادتها.";
+"The files stay in their folders." = "تبقى الملفات في مجلداتها.";
+"You can restore the files from the Trash." = "لك أن تستعيد الملفات من سلة المهملات.";
+"Rename…" = "تغيير الاسم…";
+"Remove from Library" = "إزالة من المكتبة";
+"Selected: %lld" = "المحدد: %lld";
+"Select All" = "تحديد الكل";
+"No matching captures" = "لا لقطات مطابقة";
+"Try a different name or capture type." = "جرّب اسمًا أو نوعًا آخر.";
+"Room for your first capture." = "مكتبتك تنتظر أول لقطة.";
+"Everything you capture will appear here,\nready for a quick edit or another look." = "كل ما تلتقطه يظهر هنا،\nلتعدّله أو تعود إليه.";
+"No recordings yet" = "لا تسجيلات بعد";
+"Your screen recordings will appear here." = "تظهر تسجيلاتك هنا.";
+"No screenshots yet" = "لا لقطات بعد";
+"Your screenshots will appear here." = "تظهر لقطاتك هنا.";
+"Make a capture" = "التقاط جديد";
+"Edited in Screenroom" = "معدّلة في Screenroom";
+"%@: %@" = "%@: %@";
+"File missing" = "الملف مفقود";
+"Save a shorter copy. The original is kept." = "حفظ نسخة أقصر مع بقاء الأصل.";
+"Open in QuickTime" = "فتح في QuickTime";
+"Saved to %@" = "محفوظ في %@";
+"Includes audio" = "فيه صوت";
+"No audio track" = "بلا صوت";
+"Trimming…" = "نقص المقطع…";
+"Trim" = "قص المقطع";
+"Share" = "مشاركة";
+
+/* RecordingIndicator */
+"REC" = "تسجيل";
+"Starting in %lld" = "يبدأ بعد %lld";
+"Stop and save (%@)" = "إيقاف وحفظ (%@)";
+"Saving…" = "نحفظ…";
+"Starting…" = "نبدأ…";
+"Microphone is being recorded" = "الميكروفون يسجّل";
+"Cancel recording" = "إلغاء التسجيل";
+"Stop and save recording" = "إيقاف التسجيل وحفظه";
+"Stop" = "إيقاف";
+
+/* RecordingStorage */
+"Low disk space: %@ free. macOS may stop recording early. Free up space for longer recordings." = "المساحة قليلة: بقي %@. قد يوقف macOS التسجيل قبل أوانه. أفرغ مساحة للتسجيلات الطويلة.";
+"Not enough space to record. Only %@ is free on the recording disk. Keep at least %@ free before recording." = "المساحة لا تكفي للتسجيل، فلم يبقَ إلا %@. أبقِ %@ على الأقل قبل التسجيل.";
+
+/* ScreenCapturePermission */
+"This capture needs Screen Recording access. Enable Screenroom in System Settings → Privacy & Security → Screen & System Audio Recording, then quit Screenroom and reopen it from Applications. If it is already enabled, quit and reopen Screenroom before trying again." = "يحتاج الالتقاط إلى إذن تسجيل الشاشة. فعّل Screenroom من إعدادات النظام ← الخصوصية والأمن ← تسجيل الشاشة وصوت النظام، ثم أغلقه وافتحه من مجلد التطبيقات. وإن كان مفعّلًا فأغلقه وأعد فتحه.";
+
+/* ScreenroomApp */
+"Screenroom" = "Screenroom";
+"New Screenshot" = "لقطة جديدة";
+"New Recording" = "تسجيل جديد";
+"Open Image…" = "فتح صورة…";
+"Open Image from Clipboard" = "فتح صورة من الحافظة";
+"Settings…" = "الإعدادات…";
+"Screenroom is recording" = "Screenroom يسجّل";
+"Recording in progress" = "التسجيل جارٍ";
+"Stop & Save Recording    %@" = "إيقاف التسجيل وحفظه    %@";
+"Saving recording…" = "نحفظ التسجيل…";
+"Preparing capture…" = "نجهّز الالتقاط…";
+"Cancel Capture" = "إلغاء الالتقاط";
+"Take Screenshot    %@" = "التقاط الشاشة    %@";
+"Start Recording    %@" = "بدء التسجيل    %@";
+"Open Screenroom" = "فتح Screenroom";
+"Open Screenshots Folder" = "فتح مجلد اللقطات";
+"Open Recordings Folder" = "فتح مجلد التسجيلات";
+"Quit Screenroom" = "إنهاء Screenroom";
+
+/* SettingsView */
+"A few preferences" = "الإعدادات";
+"General" = "عام";
+"After a capture" = "بعد الالتقاط";
+"Global shortcuts" = "الاختصارات العامة";
+"Saved on your Mac" = "مواضع الحفظ";
+"From a shortcut or the menu bar" = "من اختصار أو شريط القوائم";
+"Copy screenshots to the clipboard" = "نسخ اللقطات إلى الحافظة";
+"The thumbnail lets you copy, annotate, or drag a capture without leaving your app." = "من الصورة المصغّرة تنسخ اللقطة أو ترسم عليها أو تسحبها، وأنت في تطبيقك.";
+"Show a thumbnail" = "إظهار صورة مصغّرة";
+"Frame rate" = "معدل الإطارات";
+"Countdown" = "العد التنازلي";
+"Show mouse clicks" = "إظهار نقرات الفأرة";
+"Include system audio" = "تسجيل صوت النظام";
+"Records sound from the selected apps or display." = "يسجّل صوت ما اخترته من تطبيق أو شاشة.";
+"Include microphone" = "تسجيل الميكروفون";
+"Records your voice. The microphone is only used while a recording is running." = "يسجّل صوتك. لا يعمل الميكروفون إلا أثناء التسجيل.";
+"%lld fps · smaller files" = "%lld إطارًا في الثانية · ملفات أصغر";
+"%lld fps · smoother motion" = "%lld إطارًا في الثانية · حركة أسلس";
+"None" = "بلا";
+"%lld seconds" = "%lld ثوانٍ";
+"A shortcut is in use by another app. Choose a different one, or use the menu bar." = "في تطبيق آخر اختصار مثله. اختر غيره، أو استعمل شريط القوائم.";
+"Start / stop recording" = "بدء التسجيل أو إيقافه";
+"Restore Default Shortcuts" = "استعادة الاختصارات الأصلية";
+"Available while Screenroom is running. Close its window to keep it in the menu bar." = "تعمل ما دام Screenroom مفتوحًا. أغلق نافذته ليبقى في شريط القوائم.";
+"Captures you already have stay where they are." = "لقطاتك السابقة تبقى في مكانها.";
+"Open at login" = "فتح عند تسجيل الدخول";
+"Allow Screenroom in Login Items to finish." = "اسمح لـ Screenroom في عناصر تسجيل الدخول ليكتمل التفعيل.";
+"Open Login Items" = "فتح عناصر تسجيل الدخول";
+"Reset" = "استعادة";
+"Change…" = "تغيير…";
+"Click, then press the keys you want. Press Esc to cancel." = "انقر، ثم اضغط المفاتيح التي تريدها. وللإلغاء اضغط Esc.";
+"%@" = "%@";
+"Press new keys…" = "اضغط المفاتيح…";
+"Include Command, Control, or Option." = "أضف Command أو Control أو Option.";
+"That shortcut is already in use. Try another one." = "هذا الاختصار مستعمل. جرّب غيره.";
+"Microphone" = "الميكروفون";
+"No microphone connected" = "لا ميكروفون متصل";
+
+/* WorkspaceView */
+"Open Microphone Settings" = "فتح إعدادات الميكروفون";
+"Open Screen Recording Settings" = "فتح إعدادات تسجيل الشاشة";
+"WORKSPACE" = "مساحة العمل";
+"Capture" = "التقاط";
+"Library" = "المكتبة";
+"Stop & save" = "إيقاف وحفظ";
+"Open image…" = "فتح صورة…";
+"Settings" = "الإعدادات";
+"Local. Private. Yours." = "على جهازك، ولك وحدك.";
+"%lld" = "%lld";
+"A little less friction. A lot more clarity." = "عناء أقل ووضوح أكثر.";
+"Back to library" = "العودة إلى المكتبة";
+"Quick edit" = "تعديل سريع";
+"Recording preview" = "معاينة التسجيل";
+"New capture" = "التقاط جديد";
+"Your library" = "مكتبتك";

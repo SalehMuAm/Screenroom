@@ -28,7 +28,7 @@ final class HotKeyManager {
     private let onRecording: () -> Void
     var allRegistered: Bool { handler != nil && hotKeys.count == 2 }
 
-    init(onScreenshot: @escaping () -> Void, onRecording: @escaping () -> Void) {
+    init(shortcuts: ShortcutPreferences, onScreenshot: @escaping () -> Void, onRecording: @escaping () -> Void) {
         self.onScreenshot = onScreenshot
         self.onRecording = onRecording
         var events = [
@@ -54,14 +54,26 @@ final class HotKeyManager {
             return noErr
         }, events.count, &events, context, &handler)
         guard status == noErr else { return }
-        register(key: UInt32(kVK_ANSI_6), id: 1)
-        register(key: UInt32(kVK_ANSI_7), id: 2)
+        register(shortcuts)
     }
 
-    private func register(key: UInt32, id: UInt32) {
+    func register(_ shortcuts: ShortcutPreferences) {
+        unregisterAll()
+        register(shortcuts[.screenshot], id: 1)
+        register(shortcuts[.recording], id: 2)
+    }
+
+    func unregisterAll() {
+        for key in hotKeys { UnregisterEventHotKey(key) }
+        hotKeys.removeAll()
+        // A key released while unregistered sends no event, and must not stay "held".
+        pressState = HotKeyPressState()
+    }
+
+    private func register(_ shortcut: KeyShortcut, id: UInt32) {
         var reference: EventHotKeyRef?
         let identifier = EventHotKeyID(signature: 0x53524F4D, id: id)
-        let status = RegisterEventHotKey(key, UInt32(cmdKey | shiftKey), identifier,
+        let status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, identifier,
                                         GetApplicationEventTarget(), 0, &reference)
         if status == noErr, let reference { hotKeys.append(reference) }
     }

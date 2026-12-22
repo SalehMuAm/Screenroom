@@ -1,6 +1,14 @@
 import CoreGraphics
 
 enum CaptureGeometry {
+    /// Finds the display under the pointer. AppKit reports a pointer on a screen's top
+    /// row at maxY, which CGRect.contains excludes (or gives to the display above).
+    static func displayIndex(under pointer: CGPoint, frames: [CGRect]) -> Int? {
+        frames.firstIndex {
+            pointer.x >= $0.minX && pointer.x < $0.maxX && pointer.y > $0.minY && pointer.y <= $0.maxY
+        }
+    }
+
     /// AppKit selections are bottom-left based; ScreenCaptureKit crops from the top-left.
     static func sourceRect(selection: CGRect, displayHeight: CGFloat) -> CGRect {
         CGRect(x: selection.minX, y: displayHeight - selection.maxY,

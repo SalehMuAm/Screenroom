@@ -128,4 +128,87 @@ final class AnnotationTests: XCTestCase {
         model.history.undo()
         XCTAssertEqual(model.annotations, moved)
     }
+
+    private func solidPNG(_ color: NSColor, width: Int = 60, height: Int = 60) throws -> Data {
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(color.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        return try XCTUnwrap(NSBitmapImageRep(cgImage: XCTUnwrap(context.makeImage())).representation(using: .png, properties: [:]))
+    }
+
+    @MainActor
+    func testSavingOverOriginalDoesNotBakeInRemovedAnnotations() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try solidPNG(.white).write(to: url)
+        let model = AnnotationEditorModel(imageURL: url)
+        model.append(ScreenshotAnnotation(tool: .line, points: [CGPoint(x: 5, y: 30), CGPoint(x: 55, y: 30)],
+                                          color: AnnotationColor.palette[6], strokeWidth: 20))
+        try model.pngData().write(to: url, options: .atomic)
+
+        model.history.undo()
+
+        let exported = try XCTUnwrap(NSBitmapImageRep(data: model.pngData()))
+        XCTAssertGreaterThan(try XCTUnwrap(exported.colorAt(x: 30, y: 30)).redComponent, 0.95)
+    }
+
+    func testTextStaysCompletelyInsideSmallImages() throws {
+        let phrases = ["Click here to continue", "Supercalifragilistic", "One two three four five six seven eight nine ten"]
+        for size in [CGSize(width: 400, height: 300), CGSize(width: 200, height: 100), CGSize(width: 120, height: 60)] {
+            for phrase in phrases {
+                for fontSize in [CGFloat(28), 52, 120] {
+                    let text = ScreenshotAnnotation.text(phrase, at: CGPoint(x: size.width - 5, y: size.height - 5),
+                                                         color: AnnotationColor.palette[0], strokeWidth: 6,
+                                                         fontSize: fontSize, inside: size)
+                    XCTAssertTrue(CGRect(origin: .zero, size: size).contains(text.bounds), "\(phrase) \(fontSize) in \(size): \(text.bounds)")
+                }
+            }
+        }
+    }
+
+    func testTextThatFitsKeepsItsSizeOnOneLine() {
+        let text = ScreenshotAnnotation.text("Best week yet", at: CGPoint(x: 100, y: 100), color: AnnotationColor.palette[0],
+                                             strokeWidth: 6, fontSize: 52, inside: CGSize(width: 2880, height: 1800))
+        XCTAssertNil(text.wrapWidth)
+        XCTAssertEqual(text.fontSize, 52)
+        XCTAssertEqual(text.points, [CGPoint(x: 100, y: 100)])
+    }
+
+    func testWrappedTextDrawsWhereItsBoundsSay() throws {
+        let size = CGSize(width: 400, height: 300)
+        let source = try XCTUnwrap(NSBitmapImageRep(data: solidPNG(.white, width: 400, height: 300))?.cgImage)
+        let text = ScreenshotAnnotation.text("Click here to continue", at: CGPoint(x: 0, y: 40), color: AnnotationColor.palette[6],
+                                             strokeWidth: 6, fontSize: 52, inside: size)
+        let output = NSBitmapImageRep(cgImage: try AnnotationRenderer.renderedImage(source, annotations: [text]))
+        var ink = CGRect.null
+        for x in 0..<400 {
+            for y in 0..<300 where try XCTUnwrap(output.colorAt(x: x, y: y)).redComponent < 0.5 {
+                ink = ink.union(CGRect(x: x, y: 299 - y, width: 1, height: 1))
+            }
+        }
+        XCTAssertGreaterThan(ink.height, 60, "Expected at least two lines")
+        XCTAssertTrue(text.bounds.insetBy(dx: -2, dy: -2).contains(ink), "\(ink) outside \(text.bounds)")
+    }
+
+    func testShapeInteriorDoesNotBlockAnnotationInsideIt() {
+        let color = AnnotationColor.palette[0]
+        let arrow = ScreenshotAnnotation(tool: .arrow, points: [CGPoint(x: 150, y: 200), CGPoint(x: 250, y: 200)], color: color, strokeWidth: 6)
+        for tool in [AnnotationTool.rectangle, .ellipse] {
+            let shape = ScreenshotAnnotation(tool: tool, points: [.zero, CGPoint(x: 400, y: 400)], color: color, strokeWidth: 6)
+            let all = [arrow, shape]
+            XCTAssertEqual(AnnotationGeometry.annotation(at: CGPoint(x: 200, y: 200), in: all, tolerance: 7), arrow)
+            XCTAssertEqual(AnnotationGeometry.annotation(at: CGPoint(x: 200, y: 300), in: all, tolerance: 7), shape)
+            XCTAssertEqual(AnnotationGeometry.annotation(at: CGPoint(x: 0, y: 200), in: all, tolerance: 7), shape)
+        }
+    }
+
+    @MainActor
+    func testSwitchingToolsShowsItsInstructionAgain() {
+        let model = AnnotationEditorModel(imageURL: URL(fileURLWithPath: "/nonexistent-screenshot.png"))
+        model.status = "Copied to clipboard"
+        model.tool = .text
+        XCTAssertEqual(model.status, "")
+    }
 }

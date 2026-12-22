@@ -2,9 +2,27 @@ import AppKit
 import SwiftUI
 
 enum ScreenroomStyle {
-    static let accent = Color(red: 0.79, green: 0.30, blue: 0.21)
+    static let accent = dynamic(light: (0.79, 0.30, 0.21), dark: (0.90, 0.42, 0.32))
     static let ink = Color(red: 0.15, green: 0.17, blue: 0.17)
-    static let canvas = Color(red: 0.965, green: 0.958, blue: 0.943)
+    static let canvas = dynamic(light: (0.965, 0.958, 0.943), dark: (0.125, 0.128, 0.130))
+    static let sidebar = dynamic(light: (0.94, 0.936, 0.923), dark: (0.105, 0.108, 0.110))
+    static let card = dynamic(light: (1, 1, 1), dark: (0.175, 0.180, 0.184))
+    static let topBar = dynamic(light: (0.985, 0.981, 0.974), dark: (0.150, 0.154, 0.157))
+    /// Sits behind capture previews.
+    static let preview = dynamic(light: (0.88, 0.88, 0.86), dark: (0.235, 0.240, 0.243))
+    static let hairline = Color.primary.opacity(0.1)
+
+    /// Letter spacing for display text. Arabic letters join, so spacing would break words apart.
+    static func tracking(_ value: CGFloat) -> CGFloat { joinsLetters ? 0 : value }
+    private static let joinsLetters = Bundle.main.preferredLocalizations.first
+        .map { Locale.Language(identifier: $0).script == .arabic } ?? false
+
+    private static func dynamic(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let (red, green, blue) = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
+        })
+    }
 }
 
 struct WorkspaceView: View {
@@ -19,10 +37,10 @@ struct WorkspaceView: View {
                 Divider()
                 if let item = model.selectedItem {
                     if item.kind == .screenshot {
-                        ScreenshotEditor(imageURL: item.url, onSave: model.didSaveEdit, onDirtyChange: { model.editorIsDirty = $0 })
+                        ScreenshotEditor(item: item, store: model.library.edits, onSave: model.didSaveEdit, onDirtyChange: { model.editorIsDirty = $0 })
                             .id(item.id)
                     } else {
-                        RecordingPreview(item: item)
+                        RecordingPreview(item: item, model: model)
                     }
                 } else if model.page == .capture {
                     CapturePanel(model: model)
@@ -34,14 +52,19 @@ struct WorkspaceView: View {
             .background(ScreenroomStyle.canvas)
         }
         .tint(ScreenroomStyle.accent)
-        .preferredColorScheme(.light)
+        .dropDestination(for: URL.self) { urls, _ in model.openDropped(urls) }
         .sheet(isPresented: $model.showingSettings) { SettingsSheet(model: model) }
         .alert("Screenroom", isPresented: Binding(
             get: { model.errorMessage != nil || model.library.persistenceError != nil },
             set: { if !$0 { model.errorMessage = nil; model.library.persistenceError = nil } }
         )) {
             Button("OK", role: .cancel) { model.errorMessage = nil; model.library.persistenceError = nil }
-            if model.errorMessage != nil && model.capture.needsPermissionHelp {
+            if model.needsMicrophoneHelp {
+                Button("Open Microphone Settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+                    model.errorMessage = nil
+                }
+            } else if model.errorMessage != nil && model.capture.needsPermissionHelp {
                 Button("Open Screen Recording Settings") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
                     model.errorMessage = nil
@@ -70,7 +93,7 @@ struct WorkspaceView: View {
 
             Text("WORKSPACE")
                 .font(.system(size: 10, weight: .semibold))
-                .tracking(1.6)
+                .tracking(ScreenroomStyle.tracking(1.6))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 10)
@@ -120,10 +143,10 @@ struct WorkspaceView: View {
             .padding(22)
         }
         .frame(width: 196)
-        .background(Color(red: 0.94, green: 0.936, blue: 0.923))
+        .background(ScreenroomStyle.sidebar)
     }
 
-    private func navigationButton(_ title: String, symbol: String, page: WorkspacePage) -> some View {
+    private func navigationButton(_ title: LocalizedStringKey, symbol: String, page: WorkspacePage) -> some View {
         Button { navigate { model.selectedItem = nil; model.page = page; model.notice = nil } } label: {
             HStack(spacing: 10) {
                 Image(systemName: symbol).font(.system(size: 15)).frame(width: 20)
@@ -134,7 +157,7 @@ struct WorkspaceView: View {
                 }
             }
             .padding(.horizontal, 13).padding(.vertical, 11)
-            .background(model.page == page ? Color.white.opacity(0.8) : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .background(model.page == page ? ScreenroomStyle.card : .clear, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -172,55 +195,12 @@ struct WorkspaceView: View {
         }
         .padding(.horizontal, 24)
         .frame(height: 58)
-        .background(Color.white.opacity(0.55))
+        .background(ScreenroomStyle.topBar)
     }
 
     private func navigate(_ action: @escaping () -> Void) {
         guard model.confirmLeavingEditor() else { return }
         model.editorIsDirty = false
         action()
-    }
-}
-
-private struct SettingsSheet: View {
-    @ObservedObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            HStack {
-                Text("A few preferences").font(.system(size: 23, weight: .semibold))
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-            }
-            Form {
-                Section("Recording") {
-                    Picker("Frame rate", selection: $model.framesPerSecond) {
-                        Text("30 fps · smaller files").tag(30)
-                        Text("60 fps · smoother motion").tag(60)
-                    }
-                    Toggle("Include system audio", isOn: $model.systemAudio)
-                    Text("Records sound from the selected apps or display. Microphone capture is always off.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Section("Global shortcuts") {
-                    LabeledContent("Take screenshot", value: "⇧⌘6")
-                    LabeledContent("Start / stop recording", value: "⇧⌘7")
-                    Text("Available while Screenroom is running. Close its window to keep it in the menu bar.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if !model.shortcutsAvailable {
-                        Text("A shortcut is in use by another app. Use the menu bar controls, or free ⇧⌘6 and ⇧⌘7 then restart Screenroom.")
-                            .font(.caption).foregroundStyle(.orange)
-                    }
-                }
-                Section("Saved on your Mac") {
-                    Button("Open Pictures/Screenroom") { model.revealFolder(for: .screenshot) }
-                    Button("Open Movies/Screenroom") { model.revealFolder(for: .recording) }
-                }
-            }
-            .formStyle(.grouped)
-            .disabled(model.busy)
-        }
-        .padding(24)
-        .frame(width: 500, height: 530)
     }
 }

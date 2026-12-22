@@ -113,4 +113,28 @@ final class CaptureLibraryTests: XCTestCase {
         XCTAssertTrue(backups.contains { (try? Data(contentsOf: $0)) == original })
         XCTAssertEqual(CaptureLibrary(rootDirectory: root).items, [second, first])
     }
+
+    @MainActor
+    func testOneUnreadableEntryKeepsTheOthersAndBacksUpTheIndex() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = CaptureLibrary(rootDirectory: root)
+        for name in ["a", "b", "c"] { library.add(url: root.appendingPathComponent("\(name).png"), kind: .screenshot) }
+        let index = root.appendingPathComponent("library.json")
+        var entries = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: index)) as? [[String: Any]])
+        entries[1]["kind"] = "from-a-newer-version"
+        let original = try JSONSerialization.data(withJSONObject: entries)
+        try original.write(to: index)
+
+        let reloaded = CaptureLibrary(rootDirectory: root)
+        XCTAssertEqual(reloaded.items.map(\.title), ["c", "a"])
+        XCTAssertTrue(try XCTUnwrap(reloaded.persistenceError).contains("could not be read: 1."))
+        XCTAssertEqual(try Data(contentsOf: index), original, "Loading must not rewrite the index")
+
+        reloaded.add(url: root.appendingPathComponent("d.png"), kind: .screenshot)
+        let backups = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("library-unreadable-") }
+        XCTAssertEqual(try backups.map { try Data(contentsOf: $0) }, [original])
+        XCTAssertEqual(CaptureLibrary(rootDirectory: root).items.map(\.title), ["d", "c", "a"])
+    }
 }

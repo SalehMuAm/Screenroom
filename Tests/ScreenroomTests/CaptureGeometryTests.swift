@@ -29,4 +29,15 @@ final class CaptureGeometryTests: XCTestCase {
     func testOddDimensionsBecomeValidEncoderDimensions() {
         XCTAssertEqual(CaptureGeometry.recordingSize(points: CGSize(width: 321, height: 201), scale: 1), CGSize(width: 320, height: 200))
     }
+
+    func testPointerOnTopEdgeBelongsToItsOwnDisplay() {
+        let main = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let above = CGRect(x: 0, y: 900, width: 1920, height: 1080)
+        let right = CGRect(x: 1440, y: -180, width: 1920, height: 1080)
+        let frames = [above, main, right]
+        XCTAssertEqual(CaptureGeometry.displayIndex(under: CGPoint(x: 700, y: 900), frames: frames), 1)
+        XCTAssertEqual(CaptureGeometry.displayIndex(under: CGPoint(x: 700, y: 901), frames: frames), 0)
+        XCTAssertEqual(CaptureGeometry.displayIndex(under: CGPoint(x: 1440, y: 900), frames: frames), 2)
+        XCTAssertNil(CaptureGeometry.displayIndex(under: CGPoint(x: -5, y: 10), frames: frames))
+    }
 }

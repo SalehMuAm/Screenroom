@@ -56,6 +56,22 @@ final class AppModelTests: XCTestCase {
     }
 
     @MainActor
+    func testOpeningACaptureCreatesTheWindowWhenTheAppStartedWithoutOne() throws {
+        try withModel { model, root in
+            var requests = 0
+            model.openMainWindow = { requests += 1 }
+            model.openImage(at: root.appendingPathComponent("original.png"))
+            let item = try XCTUnwrap(model.selectedItem)
+            requests = 0
+
+            model.openFromThumbnail(item)
+
+            XCTAssertEqual(requests, 1)
+            XCTAssertEqual(model.selectedItem, item)
+        }
+    }
+
+    @MainActor
     func testReopeningCurrentImagePreservesUnsavedStateAndLibraryEntry() throws {
         try withModel { model, root in
             let url = root.appendingPathComponent("original.png")
@@ -68,6 +84,20 @@ final class AppModelTests: XCTestCase {
             XCTAssertEqual(model.selectedItem, original)
             XCTAssertTrue(model.editorIsDirty)
             XCTAssertEqual(model.library.items.count, 1)
+        }
+    }
+
+    @MainActor
+    func testPermissionButtonsDoNotAppearOnLaterUnrelatedErrors() throws {
+        try withModel { model, root in
+            model.errorMessage = model.capture.friendlyMessage(ScreenCapturePermissionError.accessUnavailable)
+            XCTAssertTrue(model.capture.needsPermissionHelp)
+
+            model.errorMessage = nil
+            model.open(CaptureItem(url: root.appendingPathComponent("moved.png"), kind: .screenshot))
+
+            XCTAssertNotNil(model.errorMessage)
+            XCTAssertFalse(model.capture.needsPermissionHelp)
         }
     }
 }
